@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "301706780511",
+    "project_id": "oceanrent-bb6e8",
+    "storage_bucket": "oceanrent-bb6e8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:301706780511:android:41219c7195674f87a1a0ea",
+        "android_client_info": {
+          "package_name": "es.zaitec.ocean_rent"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_d-z_ylCeCxinkVY0Mc3mhun-BcMf7q4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
