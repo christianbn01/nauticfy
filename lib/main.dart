@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'core/config/theme/app_theme.dart';
+import 'core/common/pages/example_screen.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  await Firebase.initializeApp();
-
+void main() {
   runApp(const MyApp());
 }
 
@@ -15,11 +12,12 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Boat Rental App',
-      theme: ThemeData(useMaterial3: true),
-      home: const Scaffold(
-        body: Center(child: Text('App Limpia - Lista para Barcos 🛥️')),
-      ),
+      debugShowCheckedModeBanner: false,
+      title: 'RentBoat App',
+      // Tu tema global
+      theme: AppTheme.lightTheme,
+      // Ahora sí llamamos a tu pantalla de ejemplo
+      home: const ExampleScreen(),
     );
   }
 }
