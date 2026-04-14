@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFF0A2342);   // Deep Navy
-  static const Color secondary = Color(0xFF2CA58D); // Ocean Blue
-  static const Color background = Color(0xFFF4F7F5); // Pearl White
-  static const Color error = Color(0xFFE02020);     // Red (Failed)
+  static const Color primary = Color(0xFF0A2342);
+  static const Color secondary = Color(0xFF2CA58D);
+  static const Color background = Color(0xFFF4F7F5);
+  static const Color accent = Color(0xFFE8A020);
+  static const Color error = Color(0xFFE53935);
   static const Color white = Colors.white;
 }
 
@@ -12,12 +13,13 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter', // Debe coincidir con el 'family' del pubspec
+      fontFamily: 'OpenSans',
 
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
         secondary: AppColors.secondary,
+        tertiary: AppColors.accent,
         surface: AppColors.background,
         error: AppColors.error,
       ),
@@ -29,9 +31,16 @@ class AppTheme {
         // "Inicie Sesión" / "Regístrate"
         displayLarge: TextStyle(
           fontSize: 32,
-          fontWeight: FontWeight.bold,
+          fontFamily: 'Montserrat',
+          fontWeight: FontWeight.w700,
           color: AppColors.primary,
           letterSpacing: -0.5,
+        ),
+        // Estilo para precios destacados (Dorado)
+        displayMedium: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+          color: AppColors.accent,
         ),
         // Texto de los botones
         labelLarge: TextStyle(
