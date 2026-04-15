@@ -8,13 +8,11 @@ class ExampleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Definimos variables cortas para limpiar el código
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        // El AppBar también puede usar el tema
         title: Text('Design System Showcase', style: textTheme.displayMedium?.copyWith(color: AppColors.primary)),
         centerTitle: true,
       ),
@@ -37,13 +35,12 @@ class ExampleScreen extends StatelessWidget {
             ),
             const SizedBox(height: 15),
 
-            // Los CustomTextField ya deberían usar internamente el tema para los textos
             const CustomTextField(
               hintText: 'Email',
               prefixIcon: Icons.email_outlined,
             ),
 
-            // ... resto de campos ...
+            // Resto de campos
 
             const SizedBox(height: 40),
 
@@ -53,7 +50,6 @@ class ExampleScreen extends StatelessWidget {
             ),
             const SizedBox(height: 15),
 
-            // Tu PrimaryButton debe usar labelLarge internamente para el texto
             PrimaryButton(
               text: 'Iniciar Sesión',
               onPressed: () {},
