@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'core/config/theme/app_theme.dart';
-import 'core/common/pages/example_screen.dart';
+import 'pages/example_screen/example_screen.dart';
+import 'services/firebase_auth_service.dart';
 
-void main() {
+void main() async {
+
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+
   runApp(const MyApp());
+
 }
 
 class MyApp extends StatelessWidget {
@@ -13,10 +20,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'RentBoat App',
-      // Tu tema global
+      title: 'Ocean Rent',
       theme: AppTheme.lightTheme,
-      // Ahora sí llamamos a tu pantalla de ejemplo
       home: const ExampleScreen(),
     );
   }

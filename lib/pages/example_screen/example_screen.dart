@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/config/widgets/primary_button.dart';
-import '../../../core/config/widgets/custom_text_field.dart';
+import '../../../../core/config/widgets/primary_button.dart';
+import '../../../../core/config/widgets/custom_text_field.dart';
 
 class ExampleScreen extends StatelessWidget {
   const ExampleScreen({super.key});
