@@ -20,13 +20,16 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  # Configuración de fuentes
+  assets:
+    - assets/fonts/
   fonts:
-    - family: Inter
+    - family: Montserrat
       fonts:
-        - asset: assets/fonts/Inter_18pt-Regular.ttf
-        - asset: assets/fonts/Inter_18pt-Bold.ttf
+        - asset: assets/fonts/Montserrat-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Inter_18pt-SemiBold.ttf
+        - asset: assets/fonts/Montserrat-SemiBold.ttf
           weight: 600
+    - family: OpenSans
+      fonts:
+        - asset: assets/fonts/OpenSans-Regular.ttf
+          weight: 400
