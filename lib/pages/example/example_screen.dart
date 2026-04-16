@@ -62,7 +62,7 @@ class ExampleScreen extends StatelessWidget {
               child: Text(
                 'Los colores y bordes se aplican desde AppTheme',
                 style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.accent, // Sunset Gold de la guía
+                    color: AppColors.accent,
                     fontStyle: FontStyle.italic
                 ),
               ),

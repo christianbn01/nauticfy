@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'core/config/theme/app_theme.dart';
-import 'pages/example_screen/example_screen.dart';
-import 'services/firebase_auth_service.dart';
+import 'pages/example/example_screen.dart';
 
 void main() async {
 
