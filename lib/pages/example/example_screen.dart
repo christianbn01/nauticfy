@@ -35,7 +35,8 @@ class ExampleScreen extends StatelessWidget {
             ),
             const SizedBox(height: 15),
 
-            const CustomTextField(
+            CustomTextField(
+              controller: TextEditingController(),
               hintText: 'Email',
               prefixIcon: Icons.email_outlined,
             ),
