@@ -10,20 +10,15 @@ class AuthProvider extends ChangeNotifier {
   UserModel? get user => _userModel;
   bool get isLoading => _isLoading;
 
-  // Lógica de Login + Carga de Rol
+  // Lógica de Login
   Future<void> signIn(String email, String password) async {
     _isLoading = true;
-    notifyListeners(); // Notifica a la UI que estamos cargando
+    notifyListeners();
 
     try {
-      // 1. Auth en Firebase
       final userCredential = await _authService.loginWithEmail(email, password);
-
       if (userCredential.user != null) {
-        // 2. Fetch de Rol en Firestore
         final String role = await _authService.getUserRole(userCredential.user!.uid);
-
-        // 3. Setear _userModel
         _userModel = UserModel(
           uid: userCredential.user!.uid,
           email: email,
@@ -32,14 +27,36 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint("Error en el login: $e");
-      rethrow; // Para manejar el error en la UI (ej. mostrar un SnackBar)
+      rethrow;
     } finally {
       _isLoading = false;
-      notifyListeners(); // Notifica que terminó la carga
+      notifyListeners();
     }
   }
 
-  // Método para cerrar sesión
+  // Lógica de Registro
+  Future<void> signUp(String email, String password) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final userCredential = await _authService.signUpWithEmail(email, password);
+      if (userCredential.user != null) {
+        _userModel = UserModel(
+          uid: userCredential.user!.uid,
+          email: email,
+          role: 'customer',
+        );
+      }
+    } catch (e) {
+      debugPrint("Error en el registro: $e");
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   void signOut() {
     _userModel = null;
     notifyListeners();
