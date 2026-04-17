@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:ocean_rent/pages/auth/login_page.dart';
+import 'package:ocean_rent/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'core/config/theme/app_theme.dart';
-import 'providers/auth_provider.dart';
-import 'pages/auth/login_page.dart';
+import 'providers/boat_provider.dart';
+import 'pages/admin_boat_edit/admin_boat_edit_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,7 +14,7 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => BoatProvider()),
       ],
       child: const MyApp(),
     ),
@@ -28,7 +30,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Ocean Rent',
       theme: AppTheme.lightTheme,
-      home: const LoginPage(),
+      home: const AdminBoatEditPage(),
     );
   }
 }

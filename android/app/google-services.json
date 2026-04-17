@@ -12,7 +12,20 @@
           "package_name": "es.zaitec.ocean_rent"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "301706780511-pb6vqh1ndmnvjkl6kk72a6eu9f1f6tqb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "es.zaitec.ocean_rent",
+            "certificate_hash": "8dc8a9349cf98534a63f174574e33c8c870e41db"
+          }
+        },
+        {
+          "client_id": "301706780511-kc7fc31m54pqabfk0ig3m2q4a7pjphii.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD_d-z_ylCeCxinkVY0Mc3mhun-BcMf7q4"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "301706780511-kc7fc31m54pqabfk0ig3m2q4a7pjphii.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
