@@ -15,17 +15,19 @@ dependencies:
   provider: ^6.1.1
   cupertino_icons: ^1.0.6
   google_sign_in: ^6.2.1
+  firebase_storage: ^12.4.10
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
+  flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true
   assets:
     - assets/fonts/
     - assets/icons/
+    - assets/images/boats/
   fonts:
     - family: Montserrat
       fonts:

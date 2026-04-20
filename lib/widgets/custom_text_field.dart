@@ -3,19 +3,23 @@ import 'package:flutter/material.dart';
 class CustomTextField extends StatefulWidget {
   final TextEditingController controller;
   final String hintText;
+  final String? labelText;
   final IconData? prefixIcon;
   final bool obscureText;
   final String? errorText;
   final TextInputType? keyboardType;
+  final bool enabled;
 
   const CustomTextField({
     super.key,
     required this.controller,
     required this.hintText,
+    this.labelText,
     this.prefixIcon,
     this.obscureText = false,
     this.errorText,
     this.keyboardType,
+    this.enabled = true,
   });
 
   @override
@@ -42,12 +46,16 @@ class _CustomTextFieldState extends State<CustomTextField> {
           controller: widget.controller,
           obscureText: _isObscured,
           keyboardType: widget.keyboardType,
+          enabled: widget.enabled,
           style: theme.textTheme.bodyMedium,
           decoration: InputDecoration(
             hintText: widget.hintText,
-            prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon, color: theme.colorScheme.primary) : null,
+            labelText: widget.labelText,
+            prefixIcon: widget.prefixIcon != null
+                ? Icon(widget.prefixIcon, color: theme.colorScheme.primary)
+                : null,
             errorText: widget.errorText,
-            // Si es para contraseña, mostramos el ojito
+            border: const OutlineInputBorder(),
             suffixIcon: widget.obscureText
                 ? IconButton(
               icon: Icon(
