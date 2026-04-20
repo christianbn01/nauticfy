@@ -15,6 +15,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => BoatProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
       ],
       child: const MyApp(),
     ),
@@ -30,7 +31,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Ocean Rent',
       theme: AppTheme.lightTheme,
-      home: const AdminBoatEditPage(),
+      home: const LoginPage(),
     );
   }
 }
