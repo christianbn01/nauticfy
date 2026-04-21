@@ -67,7 +67,6 @@ class BoatAdminCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                // FILA ACTUALIZADA: Prefijo "Licencia:" añadido
                 Row(
                   children: [
                     Icon(Icons.people_outline, size: 16, color: Colors.grey[600]),

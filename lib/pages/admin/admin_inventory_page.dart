@@ -42,7 +42,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                     boat: boat,
                     onDelete: () => _showDeleteDialog(context, boatProvider, boat.id),
                     onStatusChange: (status) => boatProvider.updateBoatStatus(boat.id, status),
-                    onTap: () => Navigator.pushNamed(context, '/edit', arguments: boat),
+                    onTap: () => Navigator.pushNamed(context, '/details', arguments: boat),
                   );
                 },
               ),
@@ -59,6 +59,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       {"name": "Lancha", "icon": Icons.directions_boat},
       {"name": "Yate", "icon": Icons.directions_boat_filled},
       {"name": "Velero", "icon": Icons.sailing},
+      {"name": "Catamarán", "icon": Icons.sailing},
     ];
 
     return Center(
@@ -84,7 +85,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
