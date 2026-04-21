@@ -1,231 +1,158 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/boat_provider.dart';
 import '../auth/login_page.dart';
+import '../../widgets/boat_user_card.dart';
 
-class InventoryPage extends StatelessWidget {
+class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key});
 
   @override
+  State<InventoryPage> createState() => _InventoryPageState();
+}
+
+class _InventoryPageState extends State<InventoryPage> {
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final boatProvider = context.watch<BoatProvider>();
+    final filteredBoats = boatProvider.filteredBoats;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        // --- 1. ACCESO AL LOGIN ---
-        leading: IconButton(
-          icon: const Icon(Icons.account_circle_outlined, color: Colors.black, size: 30),
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const LoginPage()),
-            );
-          },
-        ),
-        centerTitle: true,
-        title: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: colorScheme.primary,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: Text('R',
-                style: TextStyle(
-                    color: colorScheme.secondary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 24)),
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none, color: Colors.black, size: 30),
-            onPressed: () {},
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+      backgroundColor: const Color(0xFFF5F5F5),
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 20),
-            // --- 2. BUSCADOR ESTILO UI (BORDE VERDE) ---
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFF26A69A), // El verde esmeralda de tu captura
-                  width: 1.5,
-                ),
-              ),
-              child: const TextField(
-                decoration: InputDecoration(
-                  icon: Icon(Icons.search, color: Colors.black54),
-                  hintText: 'Busca tu barco...',
-                  border: InputBorder.none,
+            _buildHeader(context),
+            _buildSearch(context),
+            _buildCategoryFilters(boatProvider),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Barcos Recomendados',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)),
                 ),
               ),
             ),
-            const SizedBox(height: 25),
-            // Categorías
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildCategoryItem(Icons.directions_boat_filled_outlined, 'Veleros', false, theme),
-                _buildCategoryItem(Icons.directions_boat, 'Barcos', true, theme),
-                _buildCategoryItem(Icons.kayaking_outlined, 'Canóas', false, theme),
-              ],
+            Expanded(
+              child: boatProvider.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.builder(
+                itemCount: filteredBoats.length,
+                padding: const EdgeInsets.only(bottom: 20),
+                itemBuilder: (context, index) => BoatUserCard(
+                  boat: filteredBoats[index],
+                  onReserve: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Reservando ${filteredBoats[index].name}...')),
+                    );
+                  },
+                ),
+              ),
             ),
-            const SizedBox(height: 30),
-            Text('Barcos Recomendados',
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
-            _buildBoatCard(
-              name: 'El Azur',
-              specs: '12 per | 5 cab | Cap: Profesional',
-              rating: '4.9',
-              image: 'assets/images/boats/catamaran.jpg',
-              isAvailable: true,
-              theme: theme,
-            ),
-            _buildBoatCard(
-              name: 'El Sueño',
-              specs: '5 per | 3 cab | Cap: Sin Licencia',
-              rating: '4.5',
-              image: 'assets/images/boats/catamaran2.jpg',
-              isAvailable: false,
-              theme: theme,
-            ),
-            _buildBoatCard(
-              name: 'La Lanza',
-              specs: '4 per | 2 cab | Cap: Novato',
-              rating: '4.5',
-              image: 'assets/images/boats/catamaran.jpg',
-              isAvailable: false,
-              theme: theme,
-            ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildCategoryItem(IconData icon, String label, bool isSelected, ThemeData theme) {
-    return Column(
-      children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: isSelected ? theme.colorScheme.primary : Colors.grey[100],
-            borderRadius: BorderRadius.circular(20), // Un poco más redondeado como la imagen
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.account_circle_outlined, size: 32, color: Color(0xFF0D233D)),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LoginPage())),
           ),
-          child: Icon(icon,
-              color: isSelected ? theme.colorScheme.secondary : Colors.black,
-              size: 35),
-        ),
-        const SizedBox(height: 8),
-        Text(label,
-            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
-      ],
+          // LOGO "R" - Fondo Azul Primario, Letra Dorada
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D233D),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Center(
+              child: Text('R', style: TextStyle(color: Color(0xFF26A69A), fontWeight: FontWeight.bold, fontSize: 26)),
+            ),
+          ),
+          const Icon(Icons.notifications_none, size: 32, color: Color(0xFF0D233D)),
+        ],
+      ),
     );
   }
 
-  Widget _buildBoatCard({
-    required String name,
-    required String specs,
-    required String rating,
-    required String image,
-    required bool isAvailable,
-    required ThemeData theme,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5), // Gris muy suave
-        borderRadius: BorderRadius.circular(25),
+  Widget _buildSearch(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF26A69A), width: 1.5),
+        ),
+        child: TextField(
+          onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
+          decoration: const InputDecoration(
+            hintText: "Busca tu barco...",
+            prefixIcon: Icon(Icons.search, color: Colors.black54),
+            border: InputBorder.none,
+            contentPadding: EdgeInsets.symmetric(vertical: 15),
+          ),
+        ),
       ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 110,
-              height: 100,
-              color: Colors.grey[300],
-              child: Image.asset(
-                image,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                const Icon(Icons.image, color: Colors.white),
+    );
+  }
+
+  Widget _buildCategoryFilters(BoatProvider provider) {
+    final categories = [
+      {"name": "Todos", "icon": Icons.apps},
+      {"name": "Lancha", "icon": Icons.directions_boat},
+      {"name": "Yate", "icon": Icons.directions_boat_filled},
+      {"name": "Velero", "icon": Icons.sailing},
+    ];
+
+    return Container(
+      height: 90,
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        itemCount: categories.length,
+        itemBuilder: (context, index) {
+          final isSelected = provider.selectedCategory == categories[index]["name"];
+          return GestureDetector(
+            onTap: () => provider.setCategory(categories[index]["name"] as String),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              width: 80,
+              decoration: BoxDecoration(
+                // Filtro seleccionado en Azul Primario
+                color: isSelected ? const Color(0xFF0D233D) : Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5)],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    categories[index]["icon"] as IconData,
+                    color: isSelected ? const Color(0xFF26A69A) : Colors.black45,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    categories[index]["name"] as String,
+                    style: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontSize: 12),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(name,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 17)),
-                    Row(
-                      children: [
-                        const Icon(Icons.star_border, size: 18),
-                        Text(rating,
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ],
-                ),
-                Text(specs,
-                    style: const TextStyle(color: Colors.black54, fontSize: 13)),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Text('Ver detalles',
-                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isAvailable
-                            ? const Color(0xFF26A69A)
-                            : const Color(0xFFEF5350),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        isAvailable ? 'Disponible' : 'No disponible',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
