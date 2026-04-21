@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:ocean_rent/pages/admin/admin_boat_edit_page.dart';
 import 'package:ocean_rent/pages/admin/admin_inventory_page.dart';
 import 'package:ocean_rent/pages/auth/login_page.dart';
 import 'package:ocean_rent/providers/auth_provider.dart';
+import 'package:ocean_rent/providers/category_provider.dart';
 import 'package:provider/provider.dart';
 import 'core/config/theme/app_theme.dart';
 import 'providers/boat_provider.dart';
@@ -18,6 +20,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => BoatProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
       ],
       child: const MyApp(),
     ),

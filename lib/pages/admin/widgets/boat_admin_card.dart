@@ -67,9 +67,33 @@ class BoatAdminCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                Text(
-                  "${boat.capacity} personas | ${boat.requiredLicense}",
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                // FILA ACTUALIZADA: Prefijo "Licencia:" añadido
+                Row(
+                  children: [
+                    Icon(Icons.people_outline, size: 16, color: Colors.grey[600]),
+                    const SizedBox(width: 4),
+                    Text(
+                      "${boat.capacity} | ",
+                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                    ),
+                    Text(
+                      "Licencia: ${boat.requiredLicense}",
+                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                    ),
+                    const Spacer(),
+                    Text(
+                      "${boat.pricePerDay.toStringAsFixed(0)}€",
+                      style: const TextStyle(
+                        color: Color(0xFF0D233D),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      "/día",
+                      style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -187,7 +211,8 @@ class BoatAdminCard extends StatelessWidget {
         children: [
           const Icon(Icons.star, size: 14, color: Colors.amber),
           const SizedBox(width: 2),
-          Text(boat.ratingAvg.toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(boat.ratingAvg.toString(),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
         ],
       ),
     );
