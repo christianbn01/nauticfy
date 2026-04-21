@@ -6,7 +6,7 @@ import '../../providers/boat_provider.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../providers/category_provider.dart';
-import '../../models/category_model.dart';
+
 
 class AdminBoatEditPage extends StatefulWidget {
   const AdminBoatEditPage({super.key});
@@ -28,8 +28,13 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
   late TextEditingController depositController;
 
   final List<String> availableAssets = [
-    'assets/images/boats/uno.jpg',
-    'assets/images/boats/dos.jpg',
+    'assets/images/boats/catamaran.jpg',
+    'assets/images/boats/catamaran2.jpg',
+    'assets/images/boats/velero.jpg',
+    'assets/images/boats/velero2.jpg',
+    'assets/images/boats/yate.jpg',
+    'assets/images/boats/yate2.jpg',
+    'assets/images/boats/lancha.jpg',
   ];
 
   List<String> selectedAssets = [];
@@ -85,9 +90,13 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
           ElevatedButton(
             onPressed: () async {
-              if (controller.text.isNotEmpty) {
-                await context.read<CategoryProvider>().addCategory(controller.text);
-                if (mounted) Navigator.pop(context);
+              final categoryName = controller.text.trim();
+
+              if (categoryName.isNotEmpty) {
+                final navigator = Navigator.of(context);
+                final provider = context.read<CategoryProvider>();
+                await provider.addCategory(categoryName);
+                navigator.pop();
               }
             },
             child: const Text('Guardar'),
@@ -233,7 +242,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         DropdownButtonFormField<String>(
-                          value: categoryController.text.isEmpty ? null : categoryController.text,
+                          initialValue: categoryController.text.isEmpty ? null : categoryController.text,
                           decoration: const InputDecoration(
                             labelText: 'Categoría',
                             prefixIcon: Icon(Icons.category, color: Colors.blueGrey),
