@@ -20,10 +20,28 @@ class BoatProvider extends ChangeNotifier {
       final snapshot = await _firestore.collection('boats').get();
       boats = snapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
     } catch (e) {
-      print('Error fetching boats: $e');
+      rethrow;
     } finally {
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> updateBoatStatus(String boatId, bool newStatus) async {
+    try {
+      final index = boats.indexWhere((b) => b.id == boatId);
+
+      if (index != -1) {
+        boats[index] = boats[index].copyWith(isAvailable: newStatus);
+        notifyListeners();
+      }
+
+      await _firestore.collection('boats').doc(boatId).update({
+        'is_available': newStatus,
+      });
+    } catch (e) {
+      await fetchBoats();
+      rethrow;
     }
   }
 
@@ -34,11 +52,8 @@ class BoatProvider extends ChangeNotifier {
     try {
       isLoading = true;
       notifyListeners();
-
       await _firestore.collection('boats').doc(boat.id).set(boat.toMap());
-
       await fetchBoats();
-
       uploadStatus = "¡Barco guardado con éxito!";
     } catch (e) {
       uploadStatus = "Error en el proceso";
@@ -53,9 +68,7 @@ class BoatProvider extends ChangeNotifier {
     try {
       isLoading = true;
       notifyListeners();
-
       await _firestore.collection('boats').doc(boat.id).update(boat.toMap());
-
       await fetchBoats();
     } catch (e) {
       rethrow;
