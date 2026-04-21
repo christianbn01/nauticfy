@@ -5,6 +5,8 @@ import '../../models/boat_model.dart';
 import '../../providers/boat_provider.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../providers/category_provider.dart';
+import '../../models/category_model.dart';
 
 class AdminBoatEditPage extends StatefulWidget {
   const AdminBoatEditPage({super.key});
@@ -69,6 +71,32 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     }
   }
 
+  void _showAddCategoryDialog() {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nueva Categoría'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'Ej: Moto de agua'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () async {
+              if (controller.text.isNotEmpty) {
+                await context.read<CategoryProvider>().addCategory(controller.text);
+                if (mounted) Navigator.pop(context);
+              }
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> saveBoat() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -122,7 +150,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
             behavior: SnackBarBehavior.floating,
             backgroundColor: const Color(0xFF36A98C),
             margin: EdgeInsets.only(
-              bottom: MediaQuery.of(context).size.height - 140,
+             bottom: MediaQuery.of(context).size.height - 260,
               left: 20,
               right: 20,
             ),
@@ -143,6 +171,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
   @override
   Widget build(BuildContext context) {
     final boatProvider = context.watch<BoatProvider>();
+    final categoryProvider = context.watch<CategoryProvider>();
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -197,13 +226,32 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
               ),
               const SizedBox(height: 16),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: CustomTextField(
-                      controller: categoryController,
-                      labelText: 'Categoría',
-                      hintText: 'Lancha...',
-                      prefixIcon: Icons.category,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          value: categoryController.text.isEmpty ? null : categoryController.text,
+                          decoration: const InputDecoration(
+                            labelText: 'Categoría',
+                            prefixIcon: Icon(Icons.category, color: Colors.blueGrey),
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+                          ),
+                          items: categoryProvider.categories.map((cat) {
+                            return DropdownMenuItem(value: cat.name, child: Text(cat.name));
+                          }).toList(),
+                          onChanged: (val) => setState(() => categoryController.text = val!),
+                          validator: (v) => v == null ? 'Obligatorio' : null,
+                        ),
+                        TextButton.icon(
+                          onPressed: _showAddCategoryDialog,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Añadir nueva', style: TextStyle(fontSize: 12)),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -218,7 +266,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(

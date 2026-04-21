@@ -9,8 +9,48 @@ class BoatProvider extends ChangeNotifier {
   bool isLoading = false;
   String uploadStatus = "";
 
+  String _searchQuery = "";
+  String _selectedCategory = "Todos"; // Nueva variable de estado
+
   BoatProvider() {
     fetchBoats();
+  }
+
+
+  String get selectedCategory => _selectedCategory;
+
+  List<Boat> get filteredBoats {
+    List<Boat> result = boats;
+
+
+    if (_selectedCategory != "Todos") {
+      result = result.where((boat) => boat.category == _selectedCategory).toList();
+    }
+
+
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase().trim();
+      result = result.where((boat) {
+        final nameMatches = boat.name.toLowerCase().contains(query);
+        final categoryMatches = boat.category.toLowerCase().contains(query);
+        final idMatches = boat.id.toLowerCase().contains(query);
+        final portMatches = boat.portName.toLowerCase().contains(query);
+
+        return nameMatches || categoryMatches || idMatches || portMatches;
+      }).toList();
+    }
+
+    return result;
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setCategory(String category) {
+    _selectedCategory = category;
+    notifyListeners();
   }
 
   Future<void> fetchBoats() async {
