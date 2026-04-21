@@ -4,6 +4,8 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
 import 'register_page.dart';
+import '../admin/admin_inventory_page.dart';
+import '../users/inventory_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -16,9 +18,24 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
+  // --- FUNCIÓN DE NAVEGACIÓN ---
+  void _handleNavigation(BuildContext context, String? role) {
+    if (role == 'admin') {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const AdminInventoryPage()),
+      );
+    } else {
+      // REDIRIGIMOS AL USUARIO NORMAL
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const InventoryPage()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Usamos watch para reaccionar a los cambios de isLoading
     final authProvider = context.watch<AuthProvider>();
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -26,24 +43,35 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
+      // --- 1. AÑADIMOS EL APPBAR CON LA FLECHA DE RETROCESO ---
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: SingleChildScrollView(
+        // Reducimos el padding superior porque ya tenemos el AppBar
         padding: const EdgeInsets.symmetric(horizontal: 30),
         child: Column(
           children: [
-            SizedBox(height: size.height * 0.1),
+            const SizedBox(height: 10), // Espacio pequeño bajo el AppBar
             Text('Inicie Sesión', style: theme.textTheme.displayLarge),
             const SizedBox(height: 40),
 
-            // Logo provisional
             Container(
-              width: 150, height: 150,
+              width: 150,
+              height: 150,
               decoration: BoxDecoration(
                 color: colorScheme.primary,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Center(
-                child: Text('R', style: theme.textTheme.displayLarge?.copyWith(
-                    color: colorScheme.secondary, fontSize: 80)),
+                child: Text('R',
+                    style: theme.textTheme.displayLarge?.copyWith(
+                        color: colorScheme.secondary, fontSize: 80)),
               ),
             ),
 
@@ -52,7 +80,7 @@ class _LoginPageState extends State<LoginPage> {
               controller: _emailController,
               hintText: 'Email',
               keyboardType: TextInputType.emailAddress,
-              prefixIcon: Icons.email_outlined, // Un toque extra de UI
+              prefixIcon: Icons.email_outlined,
             ),
             const SizedBox(height: 20),
             CustomTextField(
@@ -64,19 +92,24 @@ class _LoginPageState extends State<LoginPage> {
 
             const SizedBox(height: 30),
 
-            // Botón de Login Normal
+            // --- BOTÓN LOGIN NORMAL ---
             authProvider.isLoading
                 ? CircularProgressIndicator(color: colorScheme.primary)
                 : PrimaryButton(
               text: 'Iniciar Sesión',
               onPressed: () async {
                 try {
-                  await authProvider.signIn(_emailController.text, _passwordController.text);
-                  // Aquí podrías añadir la navegación al Home si el login es exitoso
+                  await authProvider.signIn(
+                      _emailController.text, _passwordController.text);
+                  if (context.mounted) {
+                    _handleNavigation(context, authProvider.user?.role);
+                  }
                 } catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e'), backgroundColor: colorScheme.error),
+                      SnackBar(
+                          content: Text('Error: $e'),
+                          backgroundColor: colorScheme.error),
                     );
                   }
                 }
@@ -85,44 +118,49 @@ class _LoginPageState extends State<LoginPage> {
 
             const SizedBox(height: 40),
 
-            // --- NUEVA SECCIÓN: DIVISOR Y GOOGLE ---
             Row(
               children: [
-                Expanded(child: Divider(color: colorScheme.outline.withOpacity(0.5))),
+                Expanded(
+                    child: Divider(color: colorScheme.outline.withOpacity(0.5))),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text('O continúa con', style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,),
+                  child: Text(
+                    'O continúa con',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                Expanded(child: Divider(color: colorScheme.outline.withOpacity(0.5))),
+                Expanded(
+                    child: Divider(color: colorScheme.outline.withOpacity(0.5))),
               ],
             ),
 
             const SizedBox(height: 30),
 
-            // Botón de Google
+            // --- BOTÓN GOOGLE ---
             GestureDetector(
               onTap: authProvider.isLoading
                   ? null
                   : () async {
                 try {
                   await authProvider.signInWithGoogle();
-                  // Si el login es exitoso, el Provider actualizará el estado y podrías navegar
+                  if (context.mounted && authProvider.user != null) {
+                    _handleNavigation(context, authProvider.user?.role);
+                  }
                 } catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                           content: Text('Error con Google: $e'),
-                          backgroundColor: colorScheme.error
-                      ),
+                          backgroundColor: colorScheme.error),
                     );
                   }
                 }
               },
               child: _buildSocialButton(
-                assetPath: 'assets/icons/google.png', // Asegúrate de tener este asset
+                assetPath: 'assets/icons/google.png',
                 theme: theme,
                 isLoading: authProvider.isLoading,
               ),
@@ -134,11 +172,13 @@ class _LoginPageState extends State<LoginPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('¿No tienes una cuenta? ', style: theme.textTheme.bodyMedium),
+                Text('¿No tienes una cuenta? ',
+                    style: theme.textTheme.bodyMedium),
                 GestureDetector(
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const RegisterPage()),
+                    MaterialPageRoute(
+                        builder: (context) => const RegisterPage()),
                   ),
                   child: Text(
                     'Regístrate',
@@ -157,8 +197,10 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  // Widget auxiliar para el botón social
-  Widget _buildSocialButton({required String assetPath, required ThemeData theme, bool isLoading = false}) {
+  Widget _buildSocialButton(
+      {required String assetPath,
+        required ThemeData theme,
+        bool isLoading = false}) {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -169,8 +211,8 @@ class _LoginPageState extends State<LoginPage> {
       child: Image.asset(
         assetPath,
         height: 30,
-        // Si no tienes el asset aún, usa un Icon provisional para que no rompa:
-        errorBuilder: (context, error, stackTrace) => const Icon(Icons.account_circle, size: 30),
+        errorBuilder: (context, error, stackTrace) =>
+        const Icon(Icons.account_circle, size: 30),
       ),
     );
   }
