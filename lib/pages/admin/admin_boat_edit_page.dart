@@ -150,7 +150,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
             behavior: SnackBarBehavior.floating,
             backgroundColor: const Color(0xFF36A98C),
             margin: EdgeInsets.only(
-              bottom: MediaQuery.of(context).size.height - 140,
+             bottom: MediaQuery.of(context).size.height - 260,
               left: 20,
               right: 20,
             ),

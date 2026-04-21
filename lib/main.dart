@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:ocean_rent/providers/category_provider.dart';
 import 'package:provider/provider.dart';
 
 // Providers
@@ -25,6 +27,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => BoatProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
       ],
       child: const MyApp(),
     ),
@@ -40,7 +43,6 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Ocean Rent',
       theme: AppTheme.lightTheme,
-      // La app ahora arranca en la página de inventario de usuario
       initialRoute: '/',
       routes: {
         '/': (context) => const InventoryPage(),
