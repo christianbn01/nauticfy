@@ -7,7 +7,6 @@ import '../../widgets/primary_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../providers/category_provider.dart';
 
-
 class AdminBoatEditPage extends StatefulWidget {
   const AdminBoatEditPage({super.key});
 
@@ -91,7 +90,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
           ElevatedButton(
             onPressed: () async {
               final categoryName = controller.text.trim();
-
               if (categoryName.isNotEmpty) {
                 final navigator = Navigator.of(context);
                 final provider = context.read<CategoryProvider>();
@@ -109,10 +107,17 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
   Future<void> saveBoat() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (selectedAssets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selecciona al menos una imagen')),
+      );
+      return;
+    }
+
     final boatProvider = context.read<BoatProvider>();
 
     final boatData = Boat(
-      id: idController.text.trim(),
+      id: idController.text.trim().toUpperCase(),
       name: nameController.text.trim(),
       category: categoryController.text.trim(),
       pricePerDay: double.tryParse(priceController.text) ?? 0,
@@ -143,28 +148,11 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
 
       if (mounted) {
         Navigator.pop(context);
-
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.white),
-                const SizedBox(width: 12),
-                Text(
-                  editingBoat == null ? '¡Barco creado con éxito!' : '¡Cambios guardados!',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            behavior: SnackBarBehavior.floating,
+            content: Text(editingBoat == null ? '¡Barco creado!' : '¡Cambios guardados!'),
             backgroundColor: const Color(0xFF36A98C),
-            margin: EdgeInsets.only(
-             bottom: MediaQuery.of(context).size.height - 260,
-              left: 20,
-              right: 20,
-            ),
-            duration: const Duration(seconds: 3),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -179,9 +167,10 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    final boatProvider = context.watch<BoatProvider>();
     final categoryProvider = context.watch<CategoryProvider>();
+    final boatProvider = context.watch<BoatProvider>();
     final theme = Theme.of(context);
+    final matriculaRegex = RegExp(r'^[1-9]ª-[A-Z]{2}-[0-9]+-[0-9]+-[0-9]{2}$');
 
     return Scaffold(
       appBar: AppBar(
@@ -201,6 +190,13 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 hintText: 'Ej: 6ª-BA-2-123-24',
                 enabled: editingBoat == null,
                 prefixIcon: Icons.badge,
+                validator: (v) {
+                  if (v == null || v.isEmpty) return 'Campo obligatorio';
+                  if (!matriculaRegex.hasMatch(v.toUpperCase())) {
+                    return 'Formato no válido (Ej: 6ª-BA-2-123-24)';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               CustomTextField(
@@ -208,17 +204,26 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 labelText: 'Nombre del Barco',
                 hintText: 'Introduce el nombre',
                 prefixIcon: Icons.directions_boat,
+                validator: (v) => v!.isEmpty ? 'Campo obligatorio' : null,
               ),
               const SizedBox(height: 16),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: CustomTextField(
                       controller: priceController,
                       labelText: 'Precio/Día',
                       hintText: '0.00',
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       prefixIcon: Icons.euro,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Campo obligatorio';
+                        final n = double.tryParse(v);
+                        if (n == null) return 'Solo se admiten números';
+                        if (n <= 0) return 'Debe ser mayor a 0';
+                        return null;
+                      },
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -227,8 +232,15 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       controller: depositController,
                       labelText: 'Fianza',
                       hintText: '0.00',
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       prefixIcon: Icons.security,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Campo obligatorio';
+                        final n = double.tryParse(v);
+                        if (n == null) return 'Solo se admiten números';
+                        if (n <= 0) return 'Debe ser mayor a 0';
+                        return null;
+                      },
                     ),
                   ),
                 ],
@@ -253,7 +265,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                             return DropdownMenuItem(value: cat.name, child: Text(cat.name));
                           }).toList(),
                           onChanged: (val) => setState(() => categoryController.text = val!),
-                          validator: (v) => v == null ? 'Obligatorio' : null,
+                          validator: (v) => v == null ? 'Campo obligatorio' : null,
                         ),
                         TextButton.icon(
                           onPressed: _showAddCategoryDialog,
@@ -271,12 +283,20 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       hintText: 'Ej: 6',
                       keyboardType: TextInputType.number,
                       prefixIcon: Icons.people,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Campo obligatorio';
+                        final n = int.tryParse(v);
+                        if (n == null) return 'Solo se admiten números';
+                        if (n <= 0) return 'Debe ser mayor a 0';
+                        return null;
+                      },
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: CustomTextField(
@@ -284,6 +304,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       labelText: 'Licencia',
                       hintText: 'PNB, PER...',
                       prefixIcon: Icons.assignment_ind,
+                      validator: (v) => v!.isEmpty ? 'Campo obligatorio' : null,
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -293,6 +314,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       labelText: 'Puerto Base',
                       hintText: 'Nombre del puerto',
                       prefixIcon: Icons.anchor,
+                      validator: (v) => v!.isEmpty ? 'Campo obligatorio' : null,
                     ),
                   ),
                 ],
@@ -326,7 +348,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
         itemCount: availableAssets.length,
         itemBuilder: (context, index) {
           final path = availableAssets[index];
-          final fileName = path.split('/').last;
           final isSelected = selectedAssets.contains(path);
 
           return GestureDetector(
@@ -370,17 +391,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    fileName,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      color: isSelected ? theme.colorScheme.primary : Colors.grey[600],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),

@@ -9,6 +9,7 @@ class CustomTextField extends StatefulWidget {
   final String? errorText;
   final TextInputType? keyboardType;
   final bool enabled;
+  final String? Function(String?)? validator;
 
   const CustomTextField({
     super.key,
@@ -20,6 +21,7 @@ class CustomTextField extends StatefulWidget {
     this.errorText,
     this.keyboardType,
     this.enabled = true,
+    this.validator,
   });
 
   @override
@@ -42,11 +44,12 @@ class _CustomTextFieldState extends State<CustomTextField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
+        TextFormField(
           controller: widget.controller,
           obscureText: _isObscured,
           keyboardType: widget.keyboardType,
           enabled: widget.enabled,
+          validator: widget.validator,
           style: theme.textTheme.bodyMedium,
           decoration: InputDecoration(
             hintText: widget.hintText,
@@ -54,7 +57,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
             prefixIcon: widget.prefixIcon != null
                 ? Icon(widget.prefixIcon, color: theme.colorScheme.primary)
                 : null,
-            errorText: widget.errorText,
             border: const OutlineInputBorder(),
             suffixIcon: widget.obscureText
                 ? IconButton(
