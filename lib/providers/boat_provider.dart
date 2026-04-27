@@ -1,32 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/boat_model.dart';
+import '../models/booking_model.dart';
 
 class BoatProvider extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   List<Boat> boats = [];
+  List<Booking> _bookings = [];
   bool isLoading = false;
   String uploadStatus = "";
 
   String _searchQuery = "";
-  String _selectedCategory = "Todos"; // Nueva variable de estado
+  String _selectedCategory = "Todos";
 
   BoatProvider() {
     fetchBoats();
   }
 
-
   String get selectedCategory => _selectedCategory;
+  List<Booking> get bookings => _bookings;
 
   List<Boat> get filteredBoats {
     List<Boat> result = boats;
 
-
     if (_selectedCategory != "Todos") {
       result = result.where((boat) => boat.category == _selectedCategory).toList();
     }
-
 
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase().trim();
@@ -53,18 +53,36 @@ class BoatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+
   Future<void> fetchBoats() async {
     try {
       isLoading = true;
       notifyListeners();
-      final snapshot = await _firestore.collection('boats').get();
-      boats = snapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
+
+      final boatSnapshot = await _firestore.collection('boats').get();
+      boats = boatSnapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
+
+
+      final bookingSnapshot = await _firestore.collection('bookings').get();
+
+      _bookings = bookingSnapshot.docs.map((doc) {
+        return Booking.fromFirestore(doc.data(), doc.id);
+      }).toList();
+
+
     } catch (e) {
-      rethrow;
+      debugPrint("ERROR AL CARGAR RESERVAS: $e");
     } finally {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  List<DateTime> getOccupiedDatesForBoat(String boatId) {
+    return _bookings
+        .where((b) => b.boatId.contains(boatId) && b.status == 'confirmed')
+        .map((b) => DateTime(b.date.year, b.date.month, b.date.day))
+        .toList();
   }
 
   Future<void> updateBoatStatus(String boatId, bool newStatus) async {
