@@ -45,16 +45,35 @@ class _InventoryPageState extends State<InventoryPage> {
                   : ListView.builder(
                 itemCount: filteredBoats.length,
                 padding: const EdgeInsets.only(bottom: 20),
-                itemBuilder: (context, index) => BoatUserCard(
-                  boat: filteredBoats[index],
-                  onReserve: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(
-                              'Reservando ${filteredBoats[index].name}...')),
-                    );
-                  },
-                ),
+                itemBuilder: (context, index) {
+                  final boat = filteredBoats[index];
+
+                  return BoatUserCard(
+                    boat: boat,
+                    onReserve: () {
+                      final authProvider = context.read<AuthProvider>();
+
+                      if (authProvider.user != null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Reservando ${boat.name}...'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        //Aquí se implementaría el enlace a la página bookings
+                        // Navigator.pushNamed(context, '/booking', arguments: boat)
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Inicia sesión para poder realizar una reserva'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                        Navigator.pushNamed(context, '/login');
+                      }
+                    },
+                  );
+                },
               ),
             ),
           ],
@@ -64,24 +83,46 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    // Verificamos si el usuario está logueado
-    final authProvider = context.watch<AuthProvider>();
-    final bool isLoggedIn = authProvider.user != null;
-
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Icono de perfil / Login
-          IconButton(
-            icon: const Icon(Icons.account_circle_outlined,
-                size: 32, color: Color(0xFF0D233D)),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (context) => const LoginPage())),
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) {
+              final user = auth.user;
+              final String imagePath = user?.profileImageUrl ?? '';
+              final bool hasPhoto = imagePath.isNotEmpty;
+
+              return IconButton(
+                icon: hasPhoto
+                    ? Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF0D233D), width: 1.5),
+                  ),
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundImage: AssetImage(imagePath),
+                  ),
+                )
+                    : const Icon(
+                  Icons.account_circle_outlined,
+                  size: 32,
+                  color: Color(0xFF0D233D),
+                ),
+                onPressed: () {
+                  if (user != null) {
+                    Navigator.pushNamed(context, '/profile');
+                  } else {
+                    Navigator.pushNamed(context, '/login');
+                  }
+                },
+              );
+            },
           ),
 
-          // LOGO "R" - Siempre centrado
+          // Logo Central
           Container(
             width: 42,
             height: 42,
@@ -100,17 +141,17 @@ class _InventoryPageState extends State<InventoryPage> {
             ),
           ),
 
-          // LÓGICA DE NOTIFICACIONES:
-          // Si está logueado mostramos la campana, si no, un espacio vacío de 32px
-          isLoggedIn
-              ? IconButton(
-            icon: const Icon(Icons.notifications_none,
-                size: 32, color: Color(0xFF0D233D)),
-            onPressed: () {
-              // Acción de notificaciones
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) {
+              return auth.user != null
+                  ? IconButton(
+                icon: const Icon(Icons.notifications_none,
+                    size: 32, color: Color(0xFF0D233D)),
+                onPressed: () {},
+              )
+                  : const SizedBox(width: 48);
             },
-          )
-              : const SizedBox(width: 48), // Ajustado para compensar el padding del IconButton
+          ),
         ],
       ),
     );

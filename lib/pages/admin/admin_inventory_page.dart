@@ -91,7 +91,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                     boat: boat,
                     onDelete: () => _showDeleteDialog(context, boatProvider, boat.id),
                     onStatusChange: (status) => boatProvider.updateBoatStatus(boat.id, status),
-                    onTap: () => Navigator.pushNamed(context, '/edit', arguments: boat),
+                    onTap: () => Navigator.pushNamed(context, '/details', arguments: boat),
                   );
                 },
               ),
