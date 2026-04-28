@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/boat_provider.dart';
+import '../../../providers/auth_provider.dart';
 import '../auth/login_page.dart';
 import '../../widgets/boat_user_card.dart';
 
@@ -31,7 +32,10 @@ class _InventoryPageState extends State<InventoryPage> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Barcos Recomendados',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0D233D)),
                 ),
               ),
             ),
@@ -45,7 +49,9 @@ class _InventoryPageState extends State<InventoryPage> {
                   boat: filteredBoats[index],
                   onReserve: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Reservando ${filteredBoats[index].name}...')),
+                      SnackBar(
+                          content: Text(
+                              'Reservando ${filteredBoats[index].name}...')),
                     );
                   },
                 ),
@@ -58,16 +64,24 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
+    // Verificamos si el usuario está logueado
+    final authProvider = context.watch<AuthProvider>();
+    final bool isLoggedIn = authProvider.user != null;
+
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          // Icono de perfil / Login
           IconButton(
-            icon: const Icon(Icons.account_circle_outlined, size: 32, color: Color(0xFF0D233D)),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LoginPage())),
+            icon: const Icon(Icons.account_circle_outlined,
+                size: 32, color: Color(0xFF0D233D)),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (context) => const LoginPage())),
           ),
-          // LOGO "R" - Fondo Azul Primario, Letra Dorada
+
+          // LOGO "R" - Siempre centrado
           Container(
             width: 42,
             height: 42,
@@ -76,10 +90,27 @@ class _InventoryPageState extends State<InventoryPage> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Center(
-              child: Text('R', style: TextStyle(color: Color(0xFF26A69A), fontWeight: FontWeight.bold, fontSize: 26)),
+              child: Text(
+                'R',
+                style: TextStyle(
+                    color: Color(0xFF26A69A),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 26),
+              ),
             ),
           ),
-          const Icon(Icons.notifications_none, size: 32, color: Color(0xFF0D233D)),
+
+          // LÓGICA DE NOTIFICACIONES:
+          // Si está logueado mostramos la campana, si no, un espacio vacío de 32px
+          isLoggedIn
+              ? IconButton(
+            icon: const Icon(Icons.notifications_none,
+                size: 32, color: Color(0xFF0D233D)),
+            onPressed: () {
+              // Acción de notificaciones
+            },
+          )
+              : const SizedBox(width: 48), // Ajustado para compensar el padding del IconButton
         ],
       ),
     );
@@ -95,7 +126,8 @@ class _InventoryPageState extends State<InventoryPage> {
           border: Border.all(color: const Color(0xFF26A69A), width: 1.5),
         ),
         child: TextField(
-          onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
+          onChanged: (value) =>
+              context.read<BoatProvider>().setSearchQuery(value),
           decoration: const InputDecoration(
             hintText: "Busca tu barco...",
             prefixIcon: Icon(Icons.search, color: Colors.black54),
@@ -123,30 +155,38 @@ class _InventoryPageState extends State<InventoryPage> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         itemCount: categories.length,
         itemBuilder: (context, index) {
-          final isSelected = provider.selectedCategory == categories[index]["name"];
+          final isSelected =
+              provider.selectedCategory == categories[index]["name"];
           return GestureDetector(
-            onTap: () => provider.setCategory(categories[index]["name"] as String),
+            onTap: () =>
+                provider.setCategory(categories[index]["name"] as String),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               width: 80,
               decoration: BoxDecoration(
-                // Filtro seleccionado en Azul Primario
                 color: isSelected ? const Color(0xFF0D233D) : Colors.white,
                 borderRadius: BorderRadius.circular(15),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5)],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.05), blurRadius: 5)
+                ],
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     categories[index]["icon"] as IconData,
-                    color: isSelected ? const Color(0xFF26A69A) : Colors.black45,
+                    color: isSelected
+                        ? const Color(0xFF26A69A)
+                        : Colors.black45,
                   ),
                   const SizedBox(height: 5),
                   Text(
                     categories[index]["name"] as String,
-                    style: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontSize: 12),
+                    style: TextStyle(
+                        color: isSelected ? Colors.white : Colors.black87,
+                        fontSize: 12),
                   ),
                 ],
               ),
