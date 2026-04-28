@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/boat_model.dart';
+import '../../../providers/auth_provider.dart';
 
 class BoatDetailsPage extends StatelessWidget {
   const BoatDetailsPage({super.key});
@@ -7,6 +9,11 @@ class BoatDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final boat = ModalRoute.of(context)!.settings.arguments as Boat;
+
+    // --- LÓGICA DE PERMISOS ---
+    // Escuchamos al AuthProvider para saber quién está logueado
+    final authProvider = context.watch<AuthProvider>();
+    final bool isAdmin = authProvider.user?.role == 'admin';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -16,16 +23,19 @@ class BoatDetailsPage extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_note),
-            onPressed: () {
-              Navigator.pushNamed(
-                context,
-                '/edit',
-                arguments: boat,
-              );
-            },
-          ),
+          // Solo mostramos el botón de edición si el usuario es administrador
+          if (isAdmin)
+            IconButton(
+              icon: const Icon(Icons.edit_note),
+              tooltip: 'Editar barco',
+              onPressed: () {
+                Navigator.pushNamed(
+                  context,
+                  '/edit',
+                  arguments: boat,
+                );
+              },
+            ),
         ],
       ),
       body: SingleChildScrollView(
@@ -45,20 +55,29 @@ class BoatDetailsPage extends StatelessWidget {
                   const Divider(height: 40),
                   _buildSectionTitle("Ubicación y Puerto"),
                   _infoRow(Icons.anchor, "Puerto base", boat.portName),
-                  _infoRow(Icons.location_on, "Coordenadas", "${boat.location.latitude}, ${boat.location.longitude}"),
+                  _infoRow(Icons.location_on, "Coordenadas",
+                      "${boat.location.latitude}, ${boat.location.longitude}"),
                   const Divider(height: 40),
                   _buildSectionTitle("Condiciones Económicas"),
-                  _infoRow(Icons.payments, "Precio por día", "${boat.pricePerDay} €", color: const Color(0xFF36A98C)),
-                  _infoRow(Icons.account_balance_wallet, "Fianza", "${boat.depositAmount} €"),
+                  _infoRow(Icons.payments, "Precio por día", "${boat.pricePerDay} €",
+                      color: const Color(0xFF36A98C)),
+                  _infoRow(Icons.account_balance_wallet, "Fianza",
+                      "${boat.depositAmount} €"),
                   const Divider(height: 40),
                   _buildSectionTitle("Estado del Barco"),
                   _infoRow(
                     boat.isAvailable ? Icons.check_circle : Icons.cancel,
                     "Disponibilidad",
-                    boat.isAvailable ? "Activo en catálogo" : "Retirado temporalmente",
-                    color: boat.isAvailable ? const Color(0xFF36A98C) : const Color(0xFFEB4E3D),
+                    boat.isAvailable
+                        ? "Activo en catálogo"
+                        : "Retirado temporalmente",
+                    color: boat.isAvailable
+                        ? const Color(0xFF36A98C)
+                        : const Color(0xFFEB4E3D),
                   ),
-                  _infoRow(Icons.star, "Puntuación media", boat.ratingAvg.toString(), color: Colors.amber),
+                  _infoRow(Icons.star, "Puntuación media",
+                      boat.ratingAvg.toString(),
+                      color: Colors.amber),
                 ],
               ),
             ),
@@ -109,7 +128,7 @@ class BoatDetailsPage extends StatelessWidget {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: Colors.white.withOpacity(0.8),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -151,7 +170,7 @@ class BoatDetailsPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: (color ?? const Color(0xFF0D233D)).withValues(alpha: 0.1),
+              color: (color ?? const Color(0xFF0D233D)).withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 20, color: color ?? const Color(0xFF0D233D)),
@@ -162,7 +181,10 @@ class BoatDetailsPage extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                    fontWeight: FontWeight.w500),
               ),
               Text(
                 value,
