@@ -64,7 +64,6 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    // Verificamos si el usuario está logueado
     final authProvider = context.watch<AuthProvider>();
     final bool isLoggedIn = authProvider.user != null;
 
@@ -73,15 +72,12 @@ class _InventoryPageState extends State<InventoryPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Icono de perfil / Login
           IconButton(
             icon: const Icon(Icons.account_circle_outlined,
                 size: 32, color: Color(0xFF0D233D)),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (context) => const LoginPage())),
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const LoginPage())),
           ),
-
-          // LOGO "R" - Siempre centrado
           Container(
             width: 42,
             height: 42,
@@ -100,18 +96,110 @@ class _InventoryPageState extends State<InventoryPage> {
             ),
           ),
 
-          // LÓGICA DE NOTIFICACIONES:
-          // Si está logueado mostramos la campana, si no, un espacio vacío de 32px
+          // --- MENÚ DE NOTIFICACIONES ---
           isLoggedIn
-              ? IconButton(
-            icon: const Icon(Icons.notifications_none,
-                size: 32, color: Color(0xFF0D233D)),
-            onPressed: () {
-              // Acción de notificaciones
+              ? MenuAnchor(
+            builder: (context, controller, child) {
+              return IconButton(
+                icon: const Icon(Icons.notifications_none,
+                    size: 32, color: Color(0xFF0D233D)),
+                onPressed: () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+              );
             },
+            menuChildren: [
+              const Padding(
+                padding: EdgeInsets.all(12.0),
+                child: Text(
+                  "Notificaciones",
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Color(0xFF0D233D)),
+                ),
+              ),
+              const Divider(height: 1),
+              _buildNotificationItem(
+                title: "Reserva confirmada",
+                subtitle: "Tu alquiler del Sea ha sido aceptado.",
+                time: "Hace 5 min",
+                isRead: false,
+              ),
+              _buildNotificationItem(
+                title: "Pago recibido",
+                subtitle: "Se ha procesado la fianza correctamente.",
+                time: "Ayer",
+                isRead: true,
+              ),
+              _buildNotificationItem(
+                title: "Bienvenido a bordo",
+                subtitle: "Gracias por confiar en nuestra flota.",
+                time: "2 días",
+                isRead: true,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: TextButton(
+                  onPressed: () { /* Navegar a página completa */ },
+                  child: const Center(child: Text("Ver todas las notificaciones")),
+                ),
+              )
+            ],
           )
-              : const SizedBox(width: 48), // Ajustado para compensar el padding del IconButton
+              : const SizedBox(width: 48),
         ],
+      ),
+    );
+  }
+
+  // WIDGET AUXILIAR PARA CADA FILA DE NOTIFICACIÓN
+  Widget _buildNotificationItem({
+    required String title,
+    required String subtitle,
+    required String time,
+    required bool isRead,
+  }) {
+    return MenuItemButton(
+      onPressed: () {},
+      child: Container(
+        width: 280, // Ancho del pop-up
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Indicador de "Nuevo"
+            Container(
+              margin: const EdgeInsets.only(top: 6, right: 10),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: isRead ? Colors.transparent : const Color(0xFF26A69A),
+                shape: BoxShape.circle,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 4),
+                  Text(time,
+                      style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -129,7 +217,7 @@ class _InventoryPageState extends State<InventoryPage> {
           onChanged: (value) =>
               context.read<BoatProvider>().setSearchQuery(value),
           decoration: const InputDecoration(
-            hintText: "Busca tu barco...",
+            hintText: "Busca por nombre, categoría o matrícula...",
             prefixIcon: Icon(Icons.search, color: Colors.black54),
             border: InputBorder.none,
             contentPadding: EdgeInsets.symmetric(vertical: 15),
@@ -145,6 +233,7 @@ class _InventoryPageState extends State<InventoryPage> {
       {"name": "Lancha", "icon": Icons.directions_boat},
       {"name": "Yate", "icon": Icons.directions_boat_filled},
       {"name": "Velero", "icon": Icons.sailing},
+      {"name": "Catamarán", "icon": Icons.sailing_outlined},
     ];
 
     return Container(
@@ -163,7 +252,7 @@ class _InventoryPageState extends State<InventoryPage> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              width: 80,
+              width: 85,
               decoration: BoxDecoration(
                 color: isSelected ? const Color(0xFF0D233D) : Colors.white,
                 borderRadius: BorderRadius.circular(15),
@@ -177,9 +266,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 children: [
                   Icon(
                     categories[index]["icon"] as IconData,
-                    color: isSelected
-                        ? const Color(0xFF26A69A)
-                        : Colors.black45,
+                    color: isSelected ? const Color(0xFF26A69A) : Colors.black45,
                   ),
                   const SizedBox(height: 5),
                   Text(
