@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/boat_provider.dart';
 import '../../../providers/auth_provider.dart';
-import '../auth/login_page.dart';
 import '../../widgets/boat_user_card.dart';
 
 class InventoryPage extends StatefulWidget {
@@ -210,7 +209,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 borderRadius: BorderRadius.circular(15),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withOpacity(0.05), blurRadius: 5)
+                      color: Colors.black.withValues(alpha: 0.05), blurRadius: 5)
                 ],
               ),
               child: Column(

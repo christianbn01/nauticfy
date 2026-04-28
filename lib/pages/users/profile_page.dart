@@ -174,7 +174,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 10),
 
             ListTile(
-              tileColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+              tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha:0.5),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               leading: const Icon(Icons.picture_as_pdf),
               title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia de assets"),
@@ -189,17 +189,28 @@ class _ProfilePageState extends State<ProfilePage> {
                 : PrimaryButton(
               text: 'Guardar Perfil',
               onPressed: () async {
-                try {
-                  await authProvider.updateUserData(
+
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+
+                  try {
+                    await authProvider.updateUserData(
                     firstName: _firstNameController.text.trim(),
                     lastName: _lastNameController.text.trim(),
                     phoneNumber: _phoneController.text.trim(),
                     assetLicensePath: _selectedAssetLicense,
                     assetImagePath: _selectedAssetImage,
                   );
-                  if (mounted) Navigator.pushReplacementNamed(context, '/inventory');
+
+                  if (mounted) {
+                    navigator.pushReplacementNamed('/inventory');
+                  }
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  if (mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Error: $e')),
+                    );
+                  }
                 }
               },
             ),
