@@ -7,7 +7,6 @@ import '../users/profile_page.dart';
 import 'register_page.dart';
 import '../admin/admin_inventory_page.dart';
 import '../users/inventory_page.dart';
-import '../users/profile_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -123,7 +122,7 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(height: 40),
             Row(
               children: [
-                Expanded(child: Divider(color: colorScheme.outline.withOpacity(0.5))),
+                Expanded(child: Divider(color: colorScheme.outline.withValues(alpha: 0.5))),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
@@ -134,7 +133,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ),
-                Expanded(child: Divider(color: colorScheme.outline.withOpacity(0.5))),
+                Expanded(child: Divider(color: colorScheme.outline.withValues(alpha: 0.5))),
               ],
             ),
             const SizedBox(height: 30),
@@ -195,7 +194,7 @@ class _LoginPageState extends State<LoginPage> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outline.withOpacity(0.3)),
+        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(15),
         color: theme.colorScheme.surface,
       ),

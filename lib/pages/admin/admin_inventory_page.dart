@@ -110,7 +110,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -223,7 +223,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 },
               ),
             );
-          }).toList(),
+          })
         ],
       ),
     );
@@ -261,7 +261,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
