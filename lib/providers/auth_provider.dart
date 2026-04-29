@@ -108,12 +108,16 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signIn(String email, String password) async {
+
+  Future<void> signIn(String email, String password, {Function? onFetchData}) async {
     _setLoading(true);
     try {
       final userCredential = await _authService.loginWithEmail(email, password);
       if (userCredential.user != null) {
         await _fetchUserProfile(userCredential.user!.uid);
+
+        if (onFetchData != null) await onFetchData();
+
         notifyListeners();
       }
     } catch (e) {

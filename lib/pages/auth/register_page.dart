@@ -63,7 +63,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 }
                 try {
                   await authProvider.signUp(_emailController.text, _passwordController.text);
-                  if (mounted) Navigator.pop(context);
+                  if (mounted) {
+                    Navigator.pushReplacementNamed(context, '/profile');
+                  }
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Error: $e'), backgroundColor: colorScheme.error),

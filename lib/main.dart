@@ -62,17 +62,15 @@ class AuthWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
-
+    //Aquí podríamos poner el logo
     if (authProvider.isLoading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    if (authProvider.user == null) {
-      return const LoginPage();
+    if (authProvider.user != null && authProvider.user!.role == 'admin') {
+      return const AdminInventoryPage();
     }
 
     return const InventoryPage();

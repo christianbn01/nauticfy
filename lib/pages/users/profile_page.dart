@@ -20,7 +20,6 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _selectedAssetLicense;
   String? _selectedAssetImage;
 
-
   final List<String> _availableAvatars = [
     'assets/images/profile/hombre.jpg',
     'assets/images/profile/mujer.jpg',
@@ -43,6 +42,41 @@ class _ProfilePageState extends State<ProfilePage> {
       _selectedAssetImage = user.profileImageUrl;
       _selectedAssetLicense = user.nauticalLicense['document_url'];
     }
+  }
+
+  void _handleLogout() async {
+    final authProvider = context.read<AuthProvider>();
+    final navigator = Navigator.of(context);
+
+    await authProvider.signOut();
+
+    if (mounted) {
+      navigator.pushNamedAndRemoveUntil('/', (route) => false);
+    }
+  }
+
+  void _showLogoutConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("¿Cerrar sesión?"),
+        content: const Text("Tendrás que volver a identificarte para realizar reservas o editar tus datos."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _handleLogout();
+            },
+            child: const Text("Cerrar Sesión", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showAvatarSelector() {
@@ -96,7 +130,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Selecciona tu Licencia PDF', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text('Selecciona tu licencia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 15),
               Expanded(
                 child: ListView.builder(
@@ -128,7 +162,10 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mi Perfil'), centerTitle: true, automaticallyImplyLeading: false),
+      appBar: AppBar(
+        title: const Text('Mi Perfil'),
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
         child: Column(
@@ -156,8 +193,24 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ],
             ),
-            const SizedBox(height: 30),
 
+            if (authProvider.user?.role == 'admin') ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.red.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.red, width: 1),
+                ),
+                child: const Text(
+                  'ADMINISTRADOR',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 30),
             CustomTextField(controller: _emailController, hintText: 'Email', prefixIcon: Icons.email_outlined, enabled: false),
             const SizedBox(height: 15),
             CustomTextField(controller: _firstNameController, hintText: 'Nombre', prefixIcon: Icons.person_outline),
@@ -169,51 +222,63 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 30),
             const Divider(),
             const SizedBox(height: 20),
-
             const Align(alignment: Alignment.centerLeft, child: Text("Licencia Náutica", style: TextStyle(fontWeight: FontWeight.bold))),
             const SizedBox(height: 10),
-
             ListTile(
-              tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha:0.5),
+              tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               leading: const Icon(Icons.picture_as_pdf),
-              title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia de assets"),
+              title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia"),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: _showPDFSelector,
             ),
 
-            const SizedBox(height: 50),
+            const SizedBox(height: 40),
 
             authProvider.isLoading
                 ? const CircularProgressIndicator()
                 : PrimaryButton(
               text: 'Guardar Perfil',
               onPressed: () async {
-
-                  final navigator = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
-
-                  try {
-                    await authProvider.updateUserData(
+                Navigator.of(context);
+                try {
+                  await authProvider.updateUserData(
                     firstName: _firstNameController.text.trim(),
                     lastName: _lastNameController.text.trim(),
                     phoneNumber: _phoneController.text.trim(),
                     assetLicensePath: _selectedAssetLicense,
                     assetImagePath: _selectedAssetImage,
                   );
-
                   if (mounted) {
-                    navigator.pushReplacementNamed('/inventory');
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Perfil actualizado correctamente'), backgroundColor: Colors.green)
+                    );
                   }
                 } catch (e) {
                   if (mounted) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('Error: $e')),
-                    );
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
                   }
                 }
               },
             ),
+
+            const SizedBox(height: 15),
+
+            if (authProvider.user != null)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _showLogoutConfirmation(context),
+                  icon: const Icon(Icons.logout, color: Colors.red),
+                  label: const Text("Cerrar Sesión", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.red),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+
             const SizedBox(height: 30),
           ],
         ),
