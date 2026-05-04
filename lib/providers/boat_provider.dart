@@ -54,21 +54,32 @@ class BoatProvider extends ChangeNotifier {
   }
 
 
+  void clearSensitiveData() {
+    _bookings = [];
+    _searchQuery = "";
+    _selectedCategory = "Todos";
+    notifyListeners();
+  }
+
   Future<void> fetchBoats() async {
     try {
       isLoading = true;
+
       notifyListeners();
 
       final boatSnapshot = await _firestore.collection('boats').get();
       boats = boatSnapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
 
 
-      final bookingSnapshot = await _firestore.collection('bookings').get();
-
-      _bookings = bookingSnapshot.docs.map((doc) {
-        return Booking.fromFirestore(doc.data(), doc.id);
-      }).toList();
-
+      try {
+        final bookingSnapshot = await _firestore.collection('bookings').get();
+        _bookings = bookingSnapshot.docs.map((doc) {
+          return Booking.fromFirestore(doc.data(), doc.id);
+        }).toList();
+      } catch (e) {
+        _bookings = [];
+        debugPrint("Reservas no disponibles (usuario no autenticado)");
+      }
 
     } catch (e) {
       debugPrint("ERROR AL CARGAR RESERVAS: $e");
@@ -152,5 +163,12 @@ class BoatProvider extends ChangeNotifier {
     } catch (e) {
       return null;
     }
+  }
+  void resetData() {
+    boats = [];
+    _bookings = [];
+    _searchQuery = "";
+    _selectedCategory = "Todos";
+    notifyListeners();
   }
 }

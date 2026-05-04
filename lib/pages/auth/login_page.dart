@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/boat_provider.dart';
 import '../users/profile_page.dart';
 import 'register_page.dart';
 import '../admin/admin_inventory_page.dart';
@@ -22,6 +23,8 @@ class _LoginPageState extends State<LoginPage> {
   void _handleNavigation(BuildContext context, AuthProvider authProvider) {
     final user = authProvider.user;
     if (user == null) return;
+
+    context.read<BoatProvider>().fetchBoats();
 
     if (user.role == 'admin') {
       Navigator.pushReplacement(

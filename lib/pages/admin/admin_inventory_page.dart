@@ -23,6 +23,12 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<BoatProvider>().fetchBoats();
+      }
+    });
   }
 
   @override

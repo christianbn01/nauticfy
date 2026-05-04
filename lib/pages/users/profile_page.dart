@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
+import '../../../providers/boat_provider.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -12,6 +13,7 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  final _formKey = GlobalKey<FormState>();
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -44,11 +46,28 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  String? _validateOnlyLetters(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Campo obligatorio';
+    final nameRegExp = RegExp(r"^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$");
+    if (!nameRegExp.hasMatch(value)) return 'Solo se admiten letras';
+    return null;
+  }
+
+  String? _validateOnlyNumbers(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Campo obligatorio';
+    final phoneRegExp = RegExp(r"^[0-9]+$");
+    if (!phoneRegExp.hasMatch(value)) return 'Solo se admiten números';
+    return null;
+  }
+
   void _handleLogout() async {
     final authProvider = context.read<AuthProvider>();
+    final boatProvider = context.read<BoatProvider>();
     final navigator = Navigator.of(context);
 
     await authProvider.signOut();
+    boatProvider.clearSensitiveData();
+    await boatProvider.fetchBoats();
 
     if (mounted) {
       navigator.pushNamedAndRemoveUntil('/', (route) => false);
@@ -61,7 +80,7 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text("¿Cerrar sesión?"),
-        content: const Text("Tendrás que volver a identificarte para realizar reservas o editar tus datos."),
+        content: const Text("Tendrás que volver a identificarte para realizar reservas."),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -168,103 +187,129 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
-        child: Column(
-          children: [
-            Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                CircleAvatar(
-                  radius: 65,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  backgroundImage: _selectedAssetImage != null && _selectedAssetImage!.isNotEmpty
-                      ? AssetImage(_selectedAssetImage!)
-                      : null,
-                  child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty)
-                      ? Icon(Icons.person, size: 65, color: theme.colorScheme.primary)
-                      : null,
-                ),
-                GestureDetector(
-                  onTap: _showAvatarSelector,
-                  child: CircleAvatar(
-                    radius: 20,
-                    backgroundColor: theme.colorScheme.primary,
-                    child: const Icon(Icons.edit, size: 20, color: Colors.white),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  CircleAvatar(
+                    radius: 65,
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    backgroundImage: _selectedAssetImage != null && _selectedAssetImage!.isNotEmpty
+                        ? AssetImage(_selectedAssetImage!)
+                        : null,
+                    child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty)
+                        ? Icon(Icons.person, size: 65, color: theme.colorScheme.primary)
+                        : null,
+                  ),
+                  GestureDetector(
+                    onTap: _showAvatarSelector,
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: theme.colorScheme.primary,
+                      child: const Icon(Icons.edit, size: 20, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+              if (authProvider.user?.role == 'admin') ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.red, width: 1),
+                  ),
+                  child: const Text(
+                    'ADMINISTRADOR',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red),
                   ),
                 ),
               ],
-            ),
-
-            if (authProvider.user?.role == 'admin') ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.red, width: 1),
-                ),
-                child: const Text(
-                  'ADMINISTRADOR',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red),
-                ),
+              const SizedBox(height: 30),
+              CustomTextField(
+                controller: _emailController,
+                hintText: 'Email',
+                prefixIcon: Icons.email_outlined,
+                enabled: false,
               ),
-            ],
+              const SizedBox(height: 15),
+              CustomTextField(
+                controller: _firstNameController,
+                hintText: 'Nombre',
+                prefixIcon: Icons.person_outline,
+                validator: _validateOnlyLetters,
+              ),
+              const SizedBox(height: 15),
+              CustomTextField(
+                controller: _lastNameController,
+                hintText: 'Apellidos',
+                prefixIcon: Icons.badge_outlined,
+                validator: _validateOnlyLetters,
+              ),
+              const SizedBox(height: 15),
+              CustomTextField(
+                controller: _phoneController,
+                hintText: 'Teléfono',
+                prefixIcon: Icons.phone_android_outlined,
+                keyboardType: TextInputType.phone,
+                validator: _validateOnlyNumbers,
+              ),
+              const SizedBox(height: 30),
+              const Divider(),
+              const SizedBox(height: 20),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text("Licencia Náutica", style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                tileColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                leading: const Icon(Icons.picture_as_pdf),
+                title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia"),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: _showPDFSelector,
+              ),
+              const SizedBox(height: 40),
+              authProvider.isLoading
+                  ? const CircularProgressIndicator()
+                  : PrimaryButton(
+                text: 'Guardar Cambios',
+                onPressed: () async {
+                  if (_formKey.currentState!.validate()) {
+                    try {
+                      await authProvider.updateUserData(
+                        firstName: _firstNameController.text.trim(),
+                        lastName: _lastNameController.text.trim(),
+                        phoneNumber: _phoneController.text.trim(),
+                        assetLicensePath: _selectedAssetLicense,
+                        assetImagePath: _selectedAssetImage,
+                      );
 
-            const SizedBox(height: 30),
-            CustomTextField(controller: _emailController, hintText: 'Email', prefixIcon: Icons.email_outlined, enabled: false),
-            const SizedBox(height: 15),
-            CustomTextField(controller: _firstNameController, hintText: 'Nombre', prefixIcon: Icons.person_outline),
-            const SizedBox(height: 15),
-            CustomTextField(controller: _lastNameController, hintText: 'Apellidos', prefixIcon: Icons.badge_outlined),
-            const SizedBox(height: 15),
-            CustomTextField(controller: _phoneController, hintText: 'Teléfono', prefixIcon: Icons.phone_android_outlined, keyboardType: TextInputType.phone),
-
-            const SizedBox(height: 30),
-            const Divider(),
-            const SizedBox(height: 20),
-            const Align(alignment: Alignment.centerLeft, child: Text("Licencia Náutica", style: TextStyle(fontWeight: FontWeight.bold))),
-            const SizedBox(height: 10),
-            ListTile(
-              tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              leading: const Icon(Icons.picture_as_pdf),
-              title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia"),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: _showPDFSelector,
-            ),
-
-            const SizedBox(height: 40),
-
-            authProvider.isLoading
-                ? const CircularProgressIndicator()
-                : PrimaryButton(
-              text: 'Guardar Perfil',
-              onPressed: () async {
-                Navigator.of(context);
-                try {
-                  await authProvider.updateUserData(
-                    firstName: _firstNameController.text.trim(),
-                    lastName: _lastNameController.text.trim(),
-                    phoneNumber: _phoneController.text.trim(),
-                    assetLicensePath: _selectedAssetLicense,
-                    assetImagePath: _selectedAssetImage,
-                  );
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Perfil actualizado correctamente'), backgroundColor: Colors.green)
-                    );
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Perfil actualizado correctamente'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        Navigator.pop(context);
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                        );
+                      }
+                    }
                   }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
-                  }
-                }
-              },
-            ),
-
-            const SizedBox(height: 15),
-
-            if (authProvider.user != null)
+                },
+              ),
+              const SizedBox(height: 15),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -278,9 +323,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ),
-
-            const SizedBox(height: 30),
-          ],
+              const SizedBox(height: 30),
+            ],
+          ),
         ),
       ),
     );

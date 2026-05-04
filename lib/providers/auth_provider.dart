@@ -97,7 +97,6 @@ class AuthProvider extends ChangeNotifier {
         'nautical_license.status': (assetLicensePath != null && assetLicensePath.isNotEmpty) ? 'pending' : 'none',
       });
 
-
       await _fetchUserProfile(_userModel!.uid);
       notifyListeners();
     } catch (e) {
@@ -108,16 +107,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-
   Future<void> signIn(String email, String password, {Function? onFetchData}) async {
     _setLoading(true);
     try {
       final userCredential = await _authService.loginWithEmail(email, password);
       if (userCredential.user != null) {
         await _fetchUserProfile(userCredential.user!.uid);
-
         if (onFetchData != null) await onFetchData();
-
         notifyListeners();
       }
     } catch (e) {
@@ -127,7 +123,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signUp(String email, String password) async {
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String firstName,
+    required String lastName,
+    required String phoneNumber,
+  }) async {
     _setLoading(true);
     try {
       final userCredential = await _authService.signUpWithEmail(email, password);
@@ -135,9 +137,9 @@ class AuthProvider extends ChangeNotifier {
         _userModel = UserModel(
           uid: userCredential.user!.uid,
           email: email,
-          firstName: '',
-          lastName: '',
-          phoneNumber: '',
+          firstName: firstName,
+          lastName: lastName,
+          phoneNumber: phoneNumber,
           profileImageUrl: '',
           role: 'customer',
           nauticalLicense: {
