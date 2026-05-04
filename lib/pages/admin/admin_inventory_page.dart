@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
@@ -17,32 +18,30 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
   CalendarFormat _calendarFormat = CalendarFormat.week;
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
-  List<Booking> _selectedDayBookings = [];
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _updateSelectedBookings();
-    });
-  }
 
-  void _updateSelectedBookings() {
-    final provider = context.read<BoatProvider>();
-    setState(() {
-      _selectedDayBookings = provider.bookings.where((b) {
-        return b.date.year == _selectedDay!.year &&
-            b.date.month == _selectedDay!.month &&
-            b.date.day == _selectedDay!.day;
-      }).toList();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<BoatProvider>().fetchBoats();
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    // Escuchamos los cambios en el BoatProvider
     final boatProvider = context.watch<BoatProvider>();
     final filteredBoats = boatProvider.filteredBoats;
+
+    // LÓGICA REACTIVA: Filtramos las reservas del día seleccionado en cada build.
+    // Si el provider actualiza sus datos tras el login, esto se recalcula solo.
+    final selectedDayBookings = boatProvider.bookings.where((b) {
+      return isSameDay(b.date, _selectedDay);
+    }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -57,11 +56,11 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             _buildHeader(),
             _buildSearch(context),
             _buildCategoryFilters(boatProvider),
-
             _buildGlobalCalendar(boatProvider),
 
-            if (_selectedDayBookings.isNotEmpty)
-              _buildSelectedBookingsList(boatProvider),
+            // Lista de detalles de alquiler (solo si hay reservas ese día)
+            if (selectedDayBookings.isNotEmpty)
+              _buildSelectedBookingsList(boatProvider, selectedDayBookings),
 
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -73,12 +72,10 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       fontWeight: FontWeight.bold,
                       color: Colors.blueGrey,
                       fontSize: 12,
-                      letterSpacing: 1.1
-                  ),
+                      letterSpacing: 1.1),
                 ),
               ),
             ),
-
             Expanded(
               child: boatProvider.isLoading
                   ? const Center(child: CircularProgressIndicator())
@@ -216,7 +213,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -239,7 +236,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             _selectedDay = selectedDay;
             _focusedDay = focusedDay;
           });
-          _updateSelectedBookings();
         },
         onFormatChanged: (format) {
           setState(() {
@@ -271,17 +267,13 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           ),
         ),
         eventLoader: (day) {
-          return provider.bookings.where((b) {
-            return b.date.year == day.year &&
-                b.date.month == day.month &&
-                b.date.day == day.day;
-          }).toList();
+          return provider.bookings.where((b) => isSameDay(b.date, day)).toList();
         },
       ),
     );
   }
 
-  Widget _buildSelectedBookingsList(BoatProvider provider) {
+  Widget _buildSelectedBookingsList(BoatProvider provider, List<Booking> bookings) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -293,7 +285,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
           const SizedBox(height: 8),
-          ..._selectedDayBookings.map((booking) {
+          ...bookings.map((booking) {
             final boat = provider.getBoatById(booking.boatId);
 
             return Card(
@@ -313,7 +305,14 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                     String cliente = "Cargando...";
                     if (snapshot.hasData && snapshot.data!.exists) {
                       final userData = snapshot.data!.data() as Map<String, dynamic>;
-                      cliente = userData['email'] ?? 'Usuario sin nombre';
+                      final String firstName = userData['firstName'] ?? '';
+                      final String lastName = userData['lastName'] ?? '';
+
+                      if (firstName.isEmpty && lastName.isEmpty) {
+                        cliente = userData['email'] ?? 'Usuario sin nombre';
+                      } else {
+                        cliente = '$firstName $lastName'.trim();
+                      }
                     } else if (snapshot.hasError) {
                       cliente = "Error al cargar";
                     }
@@ -329,7 +328,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 },
               ),
             );
-          }).toList(),
+          })
         ],
       ),
     );
@@ -367,7 +366,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -419,6 +418,58 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             },
             child: const Text("Borrar", style: TextStyle(color: Colors.red)),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Consumer<AuthProvider>(
+            builder: (context, authProvider, child) {
+              final user = authProvider.user;
+
+              return GestureDetector(
+                onTap: () => Navigator.pushNamed(context, '/profile'),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.red.withValues(alpha: 0.1),
+                        border: Border.all(
+                          color: Colors.red,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: Colors.transparent,
+                      backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl.isNotEmpty)
+                          ? AssetImage(user.profileImageUrl)
+                          : null,
+                      child: (user?.profileImageUrl == null || user!.profileImageUrl.isEmpty)
+                          ? const Icon(Icons.person, size: 20, color: Colors.red)
+                          : null,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const Text(
+            "Inventario Admin",
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const Icon(Icons.notifications_none, size: 30),
         ],
       ),
     );

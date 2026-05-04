@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/boat_provider.dart';
+import '../users/profile_page.dart';
 import 'register_page.dart';
 import '../admin/admin_inventory_page.dart';
 import '../users/inventory_page.dart';
@@ -18,15 +20,26 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  // --- FUNCIÓN DE NAVEGACIÓN ---
-  void _handleNavigation(BuildContext context, String? role) {
-    if (role == 'admin') {
+  void _handleNavigation(BuildContext context, AuthProvider authProvider) {
+    final user = authProvider.user;
+    if (user == null) return;
+
+    context.read<BoatProvider>().fetchBoats();
+
+    if (user.role == 'admin') {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const AdminInventoryPage()),
       );
+      return;
+    }
+
+    if (user.firstName.isEmpty || user.lastName.isEmpty) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const ProfilePage()),
+      );
     } else {
-      // REDIRIGIMOS AL USUARIO NORMAL
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const InventoryPage()),
@@ -39,11 +52,9 @@ class _LoginPageState extends State<LoginPage> {
     final authProvider = context.watch<AuthProvider>();
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final size = MediaQuery.of(context).size;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      // --- 1. AÑADIMOS EL APPBAR CON LA FLECHA DE RETROCESO ---
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -53,14 +64,12 @@ class _LoginPageState extends State<LoginPage> {
         ),
       ),
       body: SingleChildScrollView(
-        // Reducimos el padding superior porque ya tenemos el AppBar
         padding: const EdgeInsets.symmetric(horizontal: 30),
         child: Column(
           children: [
-            const SizedBox(height: 10), // Espacio pequeño bajo el AppBar
+            const SizedBox(height: 10),
             Text('Inicie Sesión', style: theme.textTheme.displayLarge),
             const SizedBox(height: 40),
-
             Container(
               width: 150,
               height: 150,
@@ -74,7 +83,6 @@ class _LoginPageState extends State<LoginPage> {
                         color: colorScheme.secondary, fontSize: 80)),
               ),
             ),
-
             const SizedBox(height: 50),
             CustomTextField(
               controller: _emailController,
@@ -89,10 +97,7 @@ class _LoginPageState extends State<LoginPage> {
               obscureText: true,
               prefixIcon: Icons.lock_outline,
             ),
-
             const SizedBox(height: 30),
-
-            // --- BOTÓN LOGIN NORMAL ---
             authProvider.isLoading
                 ? CircularProgressIndicator(color: colorScheme.primary)
                 : PrimaryButton(
@@ -100,9 +105,11 @@ class _LoginPageState extends State<LoginPage> {
               onPressed: () async {
                 try {
                   await authProvider.signIn(
-                      _emailController.text, _passwordController.text);
+                      _emailController.text.trim(),
+                      _passwordController.text.trim()
+                  );
                   if (context.mounted) {
-                    _handleNavigation(context, authProvider.user?.role);
+                    _handleNavigation(context, authProvider);
                   }
                 } catch (e) {
                   if (context.mounted) {
@@ -115,13 +122,10 @@ class _LoginPageState extends State<LoginPage> {
                 }
               },
             ),
-
             const SizedBox(height: 40),
-
             Row(
               children: [
-                Expanded(
-                    child: Divider(color: colorScheme.outline.withOpacity(0.5))),
+                Expanded(child: Divider(color: colorScheme.outline.withValues(alpha: 0.5))),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
@@ -132,14 +136,10 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ),
-                Expanded(
-                    child: Divider(color: colorScheme.outline.withOpacity(0.5))),
+                Expanded(child: Divider(color: colorScheme.outline.withValues(alpha: 0.5))),
               ],
             ),
-
             const SizedBox(height: 30),
-
-            // --- BOTÓN GOOGLE ---
             GestureDetector(
               onTap: authProvider.isLoading
                   ? null
@@ -147,7 +147,7 @@ class _LoginPageState extends State<LoginPage> {
                 try {
                   await authProvider.signInWithGoogle();
                   if (context.mounted && authProvider.user != null) {
-                    _handleNavigation(context, authProvider.user?.role);
+                    _handleNavigation(context, authProvider);
                   }
                 } catch (e) {
                   if (context.mounted) {
@@ -165,20 +165,15 @@ class _LoginPageState extends State<LoginPage> {
                 isLoading: authProvider.isLoading,
               ),
             ),
-
             const SizedBox(height: 40),
-
-            // Link a Registro
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('¿No tienes una cuenta? ',
-                    style: theme.textTheme.bodyMedium),
+                Text('¿No tienes una cuenta? ', style: theme.textTheme.bodyMedium),
                 GestureDetector(
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
-                        builder: (context) => const RegisterPage()),
+                    MaterialPageRoute(builder: (context) => const RegisterPage()),
                   ),
                   child: Text(
                     'Regístrate',
@@ -198,13 +193,11 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildSocialButton(
-      {required String assetPath,
-        required ThemeData theme,
-        bool isLoading = false}) {
+      {required String assetPath, required ThemeData theme, bool isLoading = false}) {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outline.withOpacity(0.3)),
+        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(15),
         color: theme.colorScheme.surface,
       ),

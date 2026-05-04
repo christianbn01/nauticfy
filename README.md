@@ -1,6 +1,5 @@
 # ocean_rent
 
-Prueba para verificar
 
 A new Flutter project.
 

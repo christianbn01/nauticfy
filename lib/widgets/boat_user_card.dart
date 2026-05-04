@@ -20,7 +20,7 @@ class BoatUserCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -61,7 +61,7 @@ class BoatUserCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.9),
+                    color: Colors.white.withValues(alpha:0.9),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -170,14 +170,13 @@ class BoatUserCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    // Botón Reservar (Verde si disponible, Rojo si no)
                     Expanded(
                       child: ElevatedButton(
                         onPressed: boat.isAvailable ? onReserve : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: boat.isAvailable
                               ? const Color(0xFF26A69A)
-                              : const Color(0xFFEF5350).withOpacity(0.1),
+                              : const Color(0xFFEF5350).withValues(alpha:0.1),
                           foregroundColor: boat.isAvailable ? Colors.white : const Color(0xFFEF5350),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
