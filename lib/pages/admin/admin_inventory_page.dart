@@ -99,6 +99,112 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
+  // --- NUEVO HEADER CON MENÚ DE NOTIFICACIONES ---
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Icon(Icons.account_circle_outlined, size: 32, color: Color(0xFF0D233D)),
+          const Text(
+            "Inventario Admin",
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)),
+          ),
+
+          // Implementación del Pop-up de notificaciones
+          MenuAnchor(
+            builder: (context, controller, child) {
+              return IconButton(
+                icon: const Icon(Icons.notifications_none, size: 32, color: Color(0xFF0D233D)),
+                onPressed: () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+              );
+            },
+            menuChildren: [
+              const Padding(
+                padding: EdgeInsets.all(12.0),
+                child: Text(
+                  "Notificaciones",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D233D)),
+                ),
+              ),
+              const Divider(height: 1),
+              _buildNotificationItem(
+                title: "Nueva Reserva",
+                subtitle: "Un usuario ha solicitado el Catamarán Sea.",
+                time: "Hace 2 min",
+                isRead: false,
+              ),
+              _buildNotificationItem(
+                title: "Mantenimiento",
+                subtitle: "El Velero 'Libertad' requiere revisión técnica.",
+                time: "Hoy 09:00",
+                isRead: true,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: TextButton(
+                  onPressed: () {},
+                  child: const Center(child: Text("Gestionar todas")),
+                ),
+              )
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // WIDGET AUXILIAR PARA LAS NOTIFICACIONES (Igual que en InventoryPage)
+  Widget _buildNotificationItem({
+    required String title,
+    required String subtitle,
+    required String time,
+    required bool isRead,
+  }) {
+    return MenuItemButton(
+      onPressed: () {},
+      child: Container(
+        width: 280,
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 6, right: 10),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: isRead ? Colors.transparent : const Color(0xFF26A69A),
+                shape: BoxShape.circle,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 4),
+                  Text(time, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ... (El resto de tus métodos _buildGlobalCalendar, _buildSearch, etc. se mantienen igual)
+
   Widget _buildGlobalCalendar(BoatProvider provider) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -234,7 +340,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       {"name": "Lancha", "icon": Icons.directions_boat},
       {"name": "Yate", "icon": Icons.directions_boat_filled},
       {"name": "Velero", "icon": Icons.sailing},
-      {"name": "Catamarán", "icon": Icons.sailing},
+      {"name": "Catamarán", "icon": Icons.sailing_outlined},
     ];
 
     return Center(
