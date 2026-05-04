@@ -192,7 +192,6 @@ class _RegisterPageState extends State<RegisterPage> {
                         phoneNumber: _phoneController.text.trim(),
                       );
 
-                      // Si el usuario seleccionó licencia o foto, actualizamos justo después del registro
                       if (_selectedAssetImage != null || _selectedAssetLicense != null) {
                         await authProvider.updateUserData(
                           firstName: _firstNameController.text.trim(),
