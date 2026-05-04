@@ -33,12 +33,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Escuchamos los cambios en el BoatProvider
     final boatProvider = context.watch<BoatProvider>();
     final filteredBoats = boatProvider.filteredBoats;
 
-    // LÓGICA REACTIVA: Filtramos las reservas del día seleccionado en cada build.
-    // Si el provider actualiza sus datos tras el login, esto se recalcula solo.
     final selectedDayBookings = boatProvider.bookings.where((b) {
       return isSameDay(b.date, _selectedDay);
     }).toList();
@@ -58,7 +55,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             _buildCategoryFilters(boatProvider),
             _buildGlobalCalendar(boatProvider),
 
-            // Lista de detalles de alquiler (solo si hay reservas ese día)
             if (selectedDayBookings.isNotEmpty)
               _buildSelectedBookingsList(boatProvider, selectedDayBookings),
 
@@ -99,20 +95,48 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  // --- NUEVO HEADER CON MENÚ DE NOTIFICACIONES ---
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Icon(Icons.account_circle_outlined, size: 32, color: Color(0xFF0D233D)),
+          Consumer<AuthProvider>(
+            builder: (context, authProvider, child) {
+              final user = authProvider.user;
+              return GestureDetector(
+                onTap: () => Navigator.pushNamed(context, '/profile'),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.red.withOpacity(0.1),
+                        border: Border.all(color: Colors.red, width: 1.5),
+                      ),
+                    ),
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: Colors.transparent,
+                      backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl.isNotEmpty)
+                          ? AssetImage(user.profileImageUrl)
+                          : null,
+                      child: (user?.profileImageUrl == null || user!.profileImageUrl.isEmpty)
+                          ? const Icon(Icons.person, size: 20, color: Colors.red)
+                          : null,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
           const Text(
             "Inventario Admin",
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)),
           ),
-
-          // Implementación del Pop-up de notificaciones
           MenuAnchor(
             builder: (context, controller, child) {
               return IconButton(
@@ -161,7 +185,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  // WIDGET AUXILIAR PARA LAS NOTIFICACIONES (Igual que en InventoryPage)
   Widget _buildNotificationItem({
     required String title,
     required String subtitle,
@@ -203,8 +226,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  // ... (El resto de tus métodos _buildGlobalCalendar, _buildSearch, etc. se mantienen igual)
-
   Widget _buildGlobalCalendar(BoatProvider provider) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -213,7 +234,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -287,7 +308,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           const SizedBox(height: 8),
           ...bookings.map((booking) {
             final boat = provider.getBoatById(booking.boatId);
-
             return Card(
               elevation: 0,
               color: const Color(0xFFE8F0FE),
@@ -305,21 +325,12 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                     String cliente = "Cargando...";
                     if (snapshot.hasData && snapshot.data!.exists) {
                       final userData = snapshot.data!.data() as Map<String, dynamic>;
-                      final String firstName = userData['firstName'] ?? '';
-                      final String lastName = userData['lastName'] ?? '';
-
-                      if (firstName.isEmpty && lastName.isEmpty) {
-                        cliente = userData['email'] ?? 'Usuario sin nombre';
-                      } else {
-                        cliente = '$firstName $lastName'.trim();
-                      }
-                    } else if (snapshot.hasError) {
-                      cliente = "Error al cargar";
+                      cliente = '${userData['firstName'] ?? ''} ${userData['lastName'] ?? ''}'.trim();
+                      if (cliente.isEmpty) cliente = userData['email'] ?? 'Usuario';
                     }
                     return Text("Cliente: $cliente\nMatrícula: ${booking.boatId}");
                   },
                 ),
-                isThreeLine: true,
                 trailing: const Icon(Icons.info_outline, color: Color(0xFF0D233D)),
                 onTap: () {
                   if (boat != null) {
@@ -330,6 +341,25 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             );
           })
         ],
+      ),
+    );
+  }
+
+  Widget _buildSearch(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: TextField(
+        onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
+        decoration: InputDecoration(
+          hintText: "Busca por nombre, categoría o matrícula...",
+          prefixIcon: const Icon(Icons.search),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+        ),
       ),
     );
   }
@@ -354,7 +384,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           itemBuilder: (context, index) {
             final cat = categories[index];
             final isSelected = provider.selectedCategory == cat["name"];
-
             return GestureDetector(
               onTap: () => provider.setCategory(cat["name"] as String),
               child: AnimatedContainer(
@@ -364,28 +393,15 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 decoration: BoxDecoration(
                   color: isSelected ? const Color(0xFF0D233D) : Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      cat["icon"] as IconData,
-                      size: 20,
-                      color: isSelected ? Colors.white : Colors.grey,
-                    ),
-                    const SizedBox(height: 2),
+                    Icon(cat["icon"] as IconData, size: 20, color: isSelected ? Colors.white : Colors.grey),
                     Text(
                       cat["name"] as String,
                       style: TextStyle(
                         fontSize: 10,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                         color: isSelected ? Colors.white : Colors.black87,
                       ),
                     ),
@@ -406,90 +422,15 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         title: const Text("¿Borrar barco?"),
         content: const Text("Esta acción no se puede deshacer."),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancelar"),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancelar")),
           TextButton(
             onPressed: () async {
-              final navigator = Navigator.of(context);
               await provider.deleteBoat(id);
-              navigator.pop();
+              if (context.mounted) Navigator.pop(context);
             },
             child: const Text("Borrar", style: TextStyle(color: Colors.red)),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Consumer<AuthProvider>(
-            builder: (context, authProvider, child) {
-              final user = authProvider.user;
-
-              return GestureDetector(
-                onTap: () => Navigator.pushNamed(context, '/profile'),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.red.withValues(alpha: 0.1),
-                        border: Border.all(
-                          color: Colors.red,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: Colors.transparent,
-                      backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl.isNotEmpty)
-                          ? AssetImage(user.profileImageUrl)
-                          : null,
-                      child: (user?.profileImageUrl == null || user!.profileImageUrl.isEmpty)
-                          ? const Icon(Icons.person, size: 20, color: Colors.red)
-                          : null,
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const Text(
-            "Inventario Admin",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const Icon(Icons.notifications_none, size: 30),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearch(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: TextField(
-        onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
-        decoration: InputDecoration(
-          hintText: "Busca por nombre, categoría o matrícula...",
-          prefixIcon: const Icon(Icons.search),
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-        ),
       ),
     );
   }
