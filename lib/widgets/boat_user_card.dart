@@ -29,7 +29,6 @@ class BoatUserCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. IMAGEN GRANDE (Estilo Admin)
           Stack(
             children: [
               ClipRRect(
@@ -39,11 +38,10 @@ class BoatUserCard extends StatelessWidget {
                 ),
                 child: Container(
                   width: double.infinity,
-                  height: 190, // Altura grande como en la captura del admin
+                  height: 190,
                   color: Colors.grey[200],
                   child: boat.images.isNotEmpty
                       ? Image.asset(
-                    // Lógica para buscar en assets/images/boats/
                     boat.images[0].contains('assets/')
                         ? boat.images[0]
                         : 'assets/images/boats/${boat.images[0]}',
@@ -54,7 +52,6 @@ class BoatUserCard extends StatelessWidget {
                       : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
                 ),
               ),
-              // Badge de puntuación sobre la imagen
               Positioned(
                 top: 12,
                 right: 12,
@@ -83,7 +80,6 @@ class BoatUserCard extends StatelessWidget {
             ],
           ),
 
-          // 2. CUERPO DE INFORMACIÓN
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -100,7 +96,7 @@ class BoatUserCard extends StatelessWidget {
                         color: Color(0xFF0D233D),
                       ),
                     ),
-                    // Precio destacado
+
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -152,10 +148,8 @@ class BoatUserCard extends StatelessWidget {
 
                 const SizedBox(height: 18),
 
-                // 3. BOTONES DE ACCIÓN
                 Row(
                   children: [
-                    // Botón Detalles (Azul)
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => Navigator.pushNamed(context, '/details', arguments: boat),

@@ -10,8 +10,7 @@ class BoatDetailsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final boat = ModalRoute.of(context)!.settings.arguments as Boat;
 
-    // --- LÓGICA DE PERMISOS ---
-    // Escuchamos al AuthProvider para saber quién está logueado
+
     final authProvider = context.watch<AuthProvider>();
     final bool isAdmin = authProvider.user?.role == 'admin';
 
@@ -23,10 +22,9 @@ class BoatDetailsPage extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
-          // Solo mostramos el botón de edición si el usuario es administrador
           if (isAdmin)
             IconButton(
-              icon: const Icon(Icons.edit_note),
+              icon: const Icon(Icons.edit_outlined),
               tooltip: 'Editar barco',
               onPressed: () {
                 Navigator.pushNamed(
@@ -128,7 +126,7 @@ class BoatDetailsPage extends StatelessWidget {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withValues(alpha: 0.8),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -170,7 +168,7 @@ class BoatDetailsPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: (color ?? const Color(0xFF0D233D)).withOpacity(0.1),
+              color: (color ?? const Color(0xFF0D233D)).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 20, color: color ?? const Color(0xFF0D233D)),

@@ -101,7 +101,9 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showAvatarSelector() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) {
         return Container(
           padding: const EdgeInsets.all(20),
@@ -109,7 +111,10 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Selecciona una foto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text(
+                  'Selecciona una foto',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+              ),
               const SizedBox(height: 20),
               Expanded(
                 child: GridView.builder(
@@ -126,7 +131,11 @@ class _ProfilePageState extends State<ProfilePage> {
                         setState(() => _selectedAssetImage = path);
                         Navigator.pop(context);
                       },
-                      child: CircleAvatar(backgroundImage: AssetImage(path)),
+                      child: CircleAvatar(
+                        backgroundImage: path.startsWith('assets/')
+                            ? AssetImage(path) as ImageProvider
+                            : NetworkImage(path),
+                      ),
                     );
                   },
                 ),
@@ -198,7 +207,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     radius: 65,
                     backgroundColor: theme.colorScheme.primaryContainer,
                     backgroundImage: _selectedAssetImage != null && _selectedAssetImage!.isNotEmpty
-                        ? AssetImage(_selectedAssetImage!)
+                        ? (_selectedAssetImage!.startsWith('assets/')
+                        ? AssetImage(_selectedAssetImage!) as ImageProvider
+                        : NetworkImage(_selectedAssetImage!))
                         : null,
                     child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty)
                         ? Icon(Icons.person, size: 65, color: theme.colorScheme.primary)
@@ -214,12 +225,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
+// ...
               if (authProvider.user?.role == 'admin') ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
+                    color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: Colors.red, width: 1),
                   ),
@@ -267,7 +279,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 10),
               ListTile(
-                tileColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 leading: const Icon(Icons.picture_as_pdf),
                 title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia"),

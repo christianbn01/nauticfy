@@ -99,6 +99,7 @@ class _InventoryPageState extends State<InventoryPage> {
     final user = authProvider.user;
     final bool isLoggedIn = user != null;
 
+
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
@@ -106,35 +107,40 @@ class _InventoryPageState extends State<InventoryPage> {
         children: [
           GestureDetector(
             onTap: () {
-              if (isLoggedIn) {
-                Navigator.pushNamed(context, '/profile');
-              } else {
-                Navigator.pushNamed(context, '/login');
-              }
+              isLoggedIn ? Navigator.pushNamed(context, '/profile') : Navigator.pushNamed(context, '/login');
             },
             child: Stack(
               alignment: Alignment.center,
               children: [
+
                 Container(
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF0D233D).withOpacity(0.1),
                     border: Border.all(
-                      color: const Color(0xFF0D233D),
-                      width: 1.5,
+                      color: isLoggedIn ? const Color(0xFF26A69A) : const Color(0xFF0D233D).withValues(alpha: 0.2),
+                      width: 2,
                     ),
                   ),
                 ),
                 CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Colors.transparent,
+                  radius: 17,
+                  backgroundColor: isLoggedIn && (user.profileImageUrl.isEmpty)
+                      ? const Color(0xFF26A69A).withValues(alpha: 0.1)
+                      : Colors.transparent,
                   backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl.isNotEmpty)
-                      ? AssetImage(user.profileImageUrl)
+                      ? (user.profileImageUrl.startsWith('http')
+                      ? NetworkImage(user.profileImageUrl)
+                      : AssetImage(user.profileImageUrl)) as ImageProvider
                       : null,
                   child: (user?.profileImageUrl == null || user!.profileImageUrl.isEmpty)
-                      ? const Icon(Icons.person_outline, size: 20, color: Color(0xFF0D233D))
+                      ? Icon(
+
+                    isLoggedIn ? Icons.person : Icons.person_outline,
+                    size: 20,
+                    color: isLoggedIn ? const Color(0xFF26A69A) : const Color(0xFF0D233D),
+                  )
                       : null,
                 ),
               ],
@@ -276,7 +282,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 color: isSelected ? const Color(0xFF0D233D) : Colors.white,
                 borderRadius: BorderRadius.circular(15),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5)
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 5)
                 ],
               ),
               child: Column(

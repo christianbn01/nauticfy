@@ -17,6 +17,11 @@ class BoatAdminCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Colores corporativos extraídos de tu BoatUserCard
+    const Color primaryBlue = Color(0xFF0D233D);
+    const Color emeraldGreen = Color(0xFF26A69A);
+    const Color deleteRed = Color(0xFFEF5350);
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
@@ -26,108 +31,186 @@ class BoatAdminCard extends StatelessWidget {
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
-            offset: const Offset(0, 5),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // SECCIÓN DE IMAGEN (Copiada de UserCard)
           Stack(
             children: [
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                child: _buildDynamicImage(),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(20),
+                  topRight: Radius.circular(20),
+                ),
+                child: Container(
+                  width: double.infinity,
+                  height: 190,
+                  color: Colors.grey[200],
+                  child: boat.images.isNotEmpty
+                      ? Image.asset(
+                    boat.images[0].contains('assets/')
+                        ? boat.images[0]
+                        : 'assets/images/boats/${boat.images[0]}',
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
+                  )
+                      : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
+                ),
               ),
+              // Rating Badge (Copiado de UserCard)
               Positioned(
                 top: 12,
                 right: 12,
-                child: _buildRatingBadge(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.star, color: Colors.amber, size: 16),
+                      const SizedBox(width: 2),
+                      Text(
+                        boat.ratingAvg.toString(),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          color: primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
+
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // NOMBRE Y PRECIO (Estructura UserCard)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
                         boat.name,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                          color: primaryBlue,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    IconButton(
-                      onPressed: onDelete,
-                      icon: const Icon(Icons.delete_outline, color: Color(0xFFEB4E3D)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          "${boat.pricePerDay.toInt()}€",
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: primaryBlue,
+                          ),
+                        ),
+                        const Text(
+                          "/día",
+                          style: TextStyle(color: Colors.grey, fontSize: 10),
+                        ),
+                      ],
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                // INFO TÉCNICA (Iconos UserCard)
                 Row(
                   children: [
-                    Icon(Icons.people_outline, size: 16, color: Colors.grey[600]),
+                    const Icon(Icons.people_outline, size: 16, color: Colors.grey),
                     const SizedBox(width: 4),
                     Text(
-                      "${boat.capacity} | ",
-                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                      "${boat.capacity} per",
+                      style: TextStyle(color: Colors.grey[700], fontSize: 13),
                     ),
+                    const SizedBox(width: 12),
+                    const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
+                    const SizedBox(width: 4),
                     Text(
                       "Licencia: ${boat.requiredLicense}",
-                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                    ),
-                    const Spacer(),
-                    Text(
-                      "${boat.pricePerDay.toStringAsFixed(0)}€",
-                      style: const TextStyle(
-                        color: Color(0xFF0D233D),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      "/día",
-                      style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                      style: TextStyle(color: Colors.grey[700], fontSize: 13),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 4),
+                // LOCALIZACIÓN / BORRADO
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
+                        const SizedBox(width: 4),
+                        Text(
+                          boat.portName,
+                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    GestureDetector(
+                      onTap: onDelete,
+                      child: const Icon(Icons.delete_outline, color: deleteRed, size: 22),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // GESTIÓN DE ESTADO (Badges estilo botones UserCard)
                 Row(
                   children: [
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () => onStatusChange(true),
-                        child: _badge("Disponible", const Color(0xFF36A98C), boat.isAvailable),
+                      child: _adminBadge(
+                          "Disponible",
+                          emeraldGreen,
+                          boat.isAvailable,
+                              () => onStatusChange(true)
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () => onStatusChange(false),
-                        child: _badge("No disponible", const Color(0xFFEB4E3D), !boat.isAvailable),
+                      child: _adminBadge(
+                          "No disponible",
+                          deleteRed,
+                          !boat.isAvailable,
+                              () => onStatusChange(false)
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+
+                const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: onTap,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D233D),
+                      backgroundColor: primaryBlue,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      elevation: 0,
                     ),
                     child: const Text(
-                      "Ver detalles completos",
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                        'Ver detalles',
+                        style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)
                     ),
                   ),
                 ),
@@ -139,99 +222,28 @@ class BoatAdminCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDynamicImage() {
-    if (boat.images.isEmpty) return _placeholder();
-
-    return SizedBox(
-      height: 180,
-      width: double.infinity,
-      child: Stack(
-        children: [
-          PageView.builder(
-            itemCount: boat.images.length,
-            itemBuilder: (context, index) {
-              final String path = boat.images[index];
-              return path.contains('assets/')
-                  ? Image.asset(
-                path,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(),
-              )
-                  : Image.network(
-                path,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(),
-              );
-            },
+  // Widget auxiliar para los botones de estado que imitan el estilo de los botones de la UserCard
+  Widget _adminBadge(String label, Color color, bool isActive, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isActive ? color : color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isActive ? Colors.transparent : color,
           ),
-          if (boat.images.length > 1)
-            Positioned(
-              bottom: 8,
-              right: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  "1/${boat.images.length}",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: isActive ? Colors.white : color,
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _placeholder() {
-    return Container(
-      height: 180,
-      width: double.infinity,
-      color: Colors.grey[200],
-      child: const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
-    );
-  }
-
-  Widget _buildRatingBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.star, size: 14, color: Colors.amber),
-          const SizedBox(width: 2),
-          Text(boat.ratingAvg.toString(),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-        ],
-      ),
-    );
-  }
-
-  Widget _badge(String label, Color color, bool active) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: active ? color : color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: active ? color : color.withValues(alpha: 0.2)),
-      ),
-      child: Center(
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? Colors.white : color.withValues(alpha: 0.6),
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
           ),
         ),
       ),
