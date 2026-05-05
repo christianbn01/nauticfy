@@ -114,7 +114,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.red.withOpacity(0.1),
+                        color: Colors.red.withValues(alpha: 0.1),
                         border: Border.all(color: Colors.red, width: 1.5),
                       ),
                     ),
@@ -234,7 +234,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -397,7 +397,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(cat["icon"] as IconData, size: 20, color: isSelected ? Colors.white : Colors.grey),
+                    Icon(cat["icon"] as IconData, size: 20, color: isSelected ? const Color(0xFF26A69A) : Colors.grey),
                     Text(
                       cat["name"] as String,
                       style: TextStyle(

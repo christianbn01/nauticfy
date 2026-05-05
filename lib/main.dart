@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:ocean_rent/pages/admin/admin_user_list_page.dart';
+import 'package:ocean_rent/providers/review_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -27,6 +29,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => BoatProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider(create: (_) => ReviewProvider()),
       ],
       child: const MyApp(),
     ),
@@ -47,10 +50,12 @@ class MyApp extends StatelessWidget {
         '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterPage(),
         '/inventory': (context) => const InventoryPage(),
-        '/profile': (context) => const ProfilePage(),
         '/admin_inventory': (context) => const AdminInventoryPage(),
+        '/admin_users': (context) => const AdminUserListPage(),
+        '/profile': (context) => const ProfilePage(),
         '/details': (context) => const BoatDetailsPage(),
         '/edit': (context) => const AdminBoatEditPage(),
+
       },
     );
   }

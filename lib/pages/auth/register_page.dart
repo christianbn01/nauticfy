@@ -166,7 +166,7 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               const SizedBox(height: 25),
               ListTile(
-                tileColor: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+                tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 leading: const Icon(Icons.file_upload),
                 title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Subir Licencia (PDF)"),

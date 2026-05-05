@@ -8,7 +8,7 @@ class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
   UserModel? _userModel;
-  bool _isLoading = true;
+  bool _isLoading = false;
 
   UserModel? get user => _userModel;
   bool get isLoading => _isLoading;
@@ -27,17 +27,74 @@ class AuthProvider extends ChangeNotifier {
     if (firebaseUser != null) {
       await _fetchUserProfile(firebaseUser.uid);
     }
-    _setLoading(false);
   }
 
   Future<void> _fetchUserProfile(String uid) async {
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      var doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (!doc.exists) {
+        doc = await FirebaseFirestore.instance.collection('admins').doc(uid).get();
+      }
+
       if (doc.exists) {
-        _userModel = UserModel.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+        final data = doc.data() as Map<String, dynamic>;
+
+
+        final adjustedData = {
+          ...data,
+          'uid': doc.id,
+          'firstName': data['firstname'] ?? data['firstName'] ?? '',
+          'lastName': data['lastname'] ?? data['lastName'] ?? '',
+          'createdAt': data['created_at'], // Pasamos el timestamp al modelo si lo requiere
+        };
+
+        _userModel = UserModel.fromMap(adjustedData, doc.id);
+        notifyListeners();
       }
     } catch (e) {
       debugPrint("Error al recuperar perfil: $e");
+    }
+  }
+
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String firstName,
+    required String lastName,
+    required String phoneNumber,
+    String? assetImagePath,
+    String? assetLicensePath,
+  }) async {
+    _setLoading(true);
+    try {
+      final userCredential = await _authService.signUpWithEmail(email, password);
+      if (userCredential.user != null) {
+        final uid = userCredential.user!.uid;
+
+        final dataToSave = {
+          'email': email,
+          'firstname': firstName,
+          'lastname': lastName,
+          'phoneNumber': phoneNumber,
+          'profile_image_url': assetImagePath ?? '',
+          'role': 'customer',
+          'nautical_license': {
+            'document_url': assetLicensePath ?? '',
+            'rejection_reason': '',
+            'status': (assetLicensePath != null && assetLicensePath.isNotEmpty) ? 'pending' : 'none',
+            'type': 'none'
+          },
+          'created_at': FieldValue.serverTimestamp(), // <--- Registro de fecha activado
+        };
+
+        await FirebaseFirestore.instance.collection('users').doc(uid).set(dataToSave);
+        await _fetchUserProfile(uid);
+      }
+    } catch (e) {
+      debugPrint("Error en signUp: $e");
+      rethrow;
+    } finally {
+      _setLoading(false);
     }
   }
 
@@ -52,23 +109,26 @@ class AuthProvider extends ChangeNotifier {
         if (_userModel == null) {
           String fullName = userCredential.user!.displayName ?? "";
           List<String> nameParts = fullName.split(' ');
-          _userModel = UserModel(
-            uid: uid,
-            email: userCredential.user!.email ?? '',
-            firstName: nameParts.isNotEmpty ? nameParts[0] : '',
-            lastName: nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '',
-            profileImageUrl: '',
-            role: 'customer',
-            nauticalLicense: {
+
+          final newUser = {
+            'email': userCredential.user!.email ?? '',
+            'firstname': nameParts.isNotEmpty ? nameParts[0] : '',
+            'lastname': nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '',
+            'profile_image_url': userCredential.user!.photoURL ?? '',
+            'role': 'customer',
+            'phoneNumber': '',
+            'nautical_license': {
               'document_url': '',
-              'rejection_reason': '',
               'status': 'none',
+              'rejection_reason': '',
               'type': 'none'
             },
-          );
-          await FirebaseFirestore.instance.collection('users').doc(uid).set(_userModel!.toMap());
+            'created_at': FieldValue.serverTimestamp(),
+          };
+
+          await FirebaseFirestore.instance.collection('users').doc(uid).set(newUser);
+          await _fetchUserProfile(uid);
         }
-        notifyListeners();
       }
     } catch (e) {
       rethrow;
@@ -85,72 +145,71 @@ class AuthProvider extends ChangeNotifier {
     String? assetImagePath,
   }) async {
     if (_userModel == null) return;
-
     _setLoading(true);
     try {
-      await FirebaseFirestore.instance.collection('users').doc(_userModel!.uid).update({
-        'firstName': firstName,
-        'lastName': lastName,
-        'phoneNumber': phoneNumber,
-        'profile_image_url': assetImagePath ?? '',
-        'nautical_license.document_url': assetLicensePath ?? '',
-        'nautical_license.status': (assetLicensePath != null && assetLicensePath.isNotEmpty) ? 'pending' : 'none',
-      });
+      final collection = _userModel!.role == 'admin' ? 'admins' : 'users';
 
+      final Map<String, dynamic> updates = {
+        'firstname': firstName,
+        'lastname': lastName,
+        'phoneNumber': phoneNumber,
+      };
+
+      if (assetImagePath != null) updates['profile_image_url'] = assetImagePath;
+      if (assetLicensePath != null) {
+        updates['nautical_license.document_url'] = assetLicensePath;
+        updates['nautical_license.status'] = 'pending';
+      }
+
+      await FirebaseFirestore.instance.collection(collection).doc(_userModel!.uid).update(updates);
       await _fetchUserProfile(_userModel!.uid);
-      notifyListeners();
     } catch (e) {
-      debugPrint("Error al actualizar perfil: $e");
       rethrow;
     } finally {
       _setLoading(false);
     }
   }
 
-  Future<void> signIn(String email, String password, {Function? onFetchData}) async {
+  Future<void> changeUserRole(String uid, String newRole) async {
+    _setLoading(true);
+    try {
+      final db = FirebaseFirestore.instance;
+
+      DocumentSnapshot userDoc = await db.collection('users').doc(uid).get();
+      String currentColl = 'users';
+
+      if (!userDoc.exists) {
+        userDoc = await db.collection('admins').doc(uid).get();
+        currentColl = 'admins';
+      }
+      if (!userDoc.exists) throw Exception("Usuario no encontrado.");
+
+      final targetColl = (newRole == 'admin') ? 'admins' : 'users';
+      if (currentColl == targetColl) return;
+      final userData = userDoc.data() as Map<String, dynamic>;
+
+      userData['role'] = newRole;
+      userData.remove('uid');
+
+      WriteBatch batch = db.batch();
+      batch.set(db.collection(targetColl).doc(uid), userData);
+      batch.delete(db.collection(currentColl).doc(uid));
+
+      await batch.commit();
+      notifyListeners();
+    } catch (e) {
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
     _setLoading(true);
     try {
       final userCredential = await _authService.loginWithEmail(email, password);
       if (userCredential.user != null) {
         await _fetchUserProfile(userCredential.user!.uid);
-        if (onFetchData != null) await onFetchData();
-        notifyListeners();
-      }
-    } catch (e) {
-      rethrow;
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<void> signUp({
-    required String email,
-    required String password,
-    required String firstName,
-    required String lastName,
-    required String phoneNumber,
-  }) async {
-    _setLoading(true);
-    try {
-      final userCredential = await _authService.signUpWithEmail(email, password);
-      if (userCredential.user != null) {
-        _userModel = UserModel(
-          uid: userCredential.user!.uid,
-          email: email,
-          firstName: firstName,
-          lastName: lastName,
-          phoneNumber: phoneNumber,
-          profileImageUrl: '',
-          role: 'customer',
-          nauticalLicense: {
-            'document_url': '',
-            'rejection_reason': '',
-            'status': 'none',
-            'type': 'none'
-          },
-        );
-        await FirebaseFirestore.instance.collection('users').doc(_userModel!.uid).set(_userModel!.toMap());
-        notifyListeners();
       }
     } catch (e) {
       rethrow;
