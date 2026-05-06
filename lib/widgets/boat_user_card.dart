@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/boat_model.dart';
 
-class BoatUserCard extends StatelessWidget {
+class BoatUserCard extends StatefulWidget {
   final Boat boat;
   final VoidCallback? onReserve;
 
@@ -10,6 +10,26 @@ class BoatUserCard extends StatelessWidget {
     required this.boat,
     this.onReserve,
   });
+
+  @override
+  State<BoatUserCard> createState() => _BoatUserCardState();
+}
+
+class _BoatUserCardState extends State<BoatUserCard> {
+  late PageController _pageController;
+  int _currentImageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,25 +60,36 @@ class BoatUserCard extends StatelessWidget {
                   width: double.infinity,
                   height: 190,
                   color: Colors.grey[200],
-                  child: boat.images.isNotEmpty
-                      ? Image.asset(
-                    boat.images[0].contains('assets/')
-                        ? boat.images[0]
-                        : 'assets/images/boats/${boat.images[0]}',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                    const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
+                  child: widget.boat.images.isNotEmpty
+                      ? PageView.builder(
+                    controller: _pageController,
+                    onPageChanged: (index) {
+                      setState(() => _currentImageIndex = index);
+                    },
+                    itemCount: widget.boat.images.length,
+                    itemBuilder: (context, index) {
+                      final imagePath = widget.boat.images[index];
+                      return Image.asset(
+                        imagePath.contains('assets/')
+                            ? imagePath
+                            : 'assets/images/boats/$imagePath',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                        const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
+                      );
+                    },
                   )
                       : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
                 ),
               ),
+              // Rating badge
               Positioned(
                 top: 12,
                 right: 12,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha:0.9),
+                    color: Colors.white.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -66,7 +97,7 @@ class BoatUserCard extends StatelessWidget {
                       const Icon(Icons.star, color: Colors.amber, size: 16),
                       const SizedBox(width: 2),
                       Text(
-                        boat.ratingAvg.toString(),
+                        widget.boat.ratingAvg.toString(),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
@@ -77,9 +108,32 @@ class BoatUserCard extends StatelessWidget {
                   ),
                 ),
               ),
+              // Indicadores de imágenes
+              if (widget.boat.images.length > 1)
+                Positioned(
+                  bottom: 12,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      widget.boat.images.length,
+                          (index) => Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _currentImageIndex == index
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
-
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -89,19 +143,18 @@ class BoatUserCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      boat.name,
+                      widget.boat.name,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 20,
                         color: Color(0xFF0D233D),
                       ),
                     ),
-
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          "${boat.pricePerDay.toInt()}€",
+                          "${widget.boat.pricePerDay.toInt()}€",
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
@@ -122,14 +175,14 @@ class BoatUserCard extends StatelessWidget {
                     const Icon(Icons.people_outline, size: 16, color: Colors.grey),
                     const SizedBox(width: 4),
                     Text(
-                      "${boat.capacity} per",
+                      "${widget.boat.capacity} per",
                       style: TextStyle(color: Colors.grey[700], fontSize: 13),
                     ),
                     const SizedBox(width: 12),
                     const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
                     const SizedBox(width: 4),
                     Text(
-                      "Licencia: ${boat.requiredLicense}",
+                      "Licencia: ${widget.boat.requiredLicense}",
                       style: TextStyle(color: Colors.grey[700], fontSize: 13),
                     ),
                   ],
@@ -140,19 +193,17 @@ class BoatUserCard extends StatelessWidget {
                     const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
                     const SizedBox(width: 4),
                     Text(
-                      boat.portName,
+                      widget.boat.portName,
                       style: TextStyle(color: Colors.grey[600], fontSize: 12),
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 18),
-
                 Row(
                   children: [
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: () => Navigator.pushNamed(context, '/details', arguments: boat),
+                        onPressed: () => Navigator.pushNamed(context, '/details', arguments: widget.boat),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0D233D),
                           foregroundColor: Colors.white,
@@ -166,23 +217,23 @@ class BoatUserCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: boat.isAvailable ? onReserve : null,
+                        onPressed: widget.boat.isAvailable ? widget.onReserve : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: boat.isAvailable
+                          backgroundColor: widget.boat.isAvailable
                               ? const Color(0xFF26A69A)
-                              : const Color(0xFFEF5350).withValues(alpha:0.1),
-                          foregroundColor: boat.isAvailable ? Colors.white : const Color(0xFFEF5350),
+                              : const Color(0xFFEF5350).withValues(alpha: 0.1),
+                          foregroundColor: widget.boat.isAvailable ? Colors.white : const Color(0xFFEF5350),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            side: boat.isAvailable
+                            side: widget.boat.isAvailable
                                 ? BorderSide.none
                                 : const BorderSide(color: Color(0xFFEF5350)),
                           ),
                           elevation: 0,
                         ),
                         child: Text(
-                          boat.isAvailable ? 'Reservar' : 'No disponible',
+                          widget.boat.isAvailable ? 'Reservar' : 'No disponible',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),

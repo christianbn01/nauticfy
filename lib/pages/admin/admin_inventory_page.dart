@@ -4,6 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
+import '../../providers/category_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
 
@@ -27,6 +28,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<BoatProvider>().fetchBoats();
+        context.read<CategoryProvider>().fetchCategories();
       }
     });
   }
@@ -141,43 +143,17 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             builder: (context, controller, child) {
               return IconButton(
                 icon: const Icon(Icons.notifications_none, size: 32, color: Color(0xFF0D233D)),
-                onPressed: () {
-                  if (controller.isOpen) {
-                    controller.close();
-                  } else {
-                    controller.open();
-                  }
-                },
+                onPressed: () => controller.isOpen ? controller.close() : controller.open(),
               );
             },
             menuChildren: [
               const Padding(
                 padding: EdgeInsets.all(12.0),
-                child: Text(
-                  "Notificaciones",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D233D)),
-                ),
+                child: Text("Notificaciones", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ),
               const Divider(height: 1),
-              _buildNotificationItem(
-                title: "Nueva Reserva",
-                subtitle: "Un usuario ha solicitado el Catamarán Sea.",
-                time: "Hace 2 min",
-                isRead: false,
-              ),
-              _buildNotificationItem(
-                title: "Mantenimiento",
-                subtitle: "El Velero 'Libertad' requiere revisión técnica.",
-                time: "Hoy 09:00",
-                isRead: true,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: TextButton(
-                  onPressed: () {},
-                  child: const Center(child: Text("Gestionar todas")),
-                ),
-              )
+              _buildNotificationItem(title: "Nueva Reserva", subtitle: "Catamarán Sea", time: "Hace 2 min", isRead: false),
+              _buildNotificationItem(title: "Mantenimiento", subtitle: "Velero Libertad", time: "Hoy 09:00", isRead: true),
             ],
           ),
         ],
@@ -185,40 +161,97 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  Widget _buildNotificationItem({
-    required String title,
-    required String subtitle,
-    required String time,
-    required bool isRead,
-  }) {
+  Widget _buildNotificationItem({required String title, required String subtitle, required String time, required bool isRead}) {
     return MenuItemButton(
       onPressed: () {},
       child: Container(
         width: 280,
-        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              margin: const EdgeInsets.only(top: 6, right: 10),
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: isRead ? Colors.transparent : const Color(0xFF26A69A),
-                shape: BoxShape.circle,
-              ),
-            ),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: isRead ? Colors.transparent : const Color(0xFF26A69A), shape: BoxShape.circle)),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 2),
                   Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                  const SizedBox(height: 4),
-                  Text(time, style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearch(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: TextField(
+        onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
+        decoration: InputDecoration(
+          hintText: "Busca por nombre o matrícula...",
+          prefixIcon: const Icon(Icons.search),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryFilters(BoatProvider boatProvider) {
+    final categoryProvider = context.watch<CategoryProvider>();
+
+    return Container(
+      height: 70, // Altura reducida
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            _buildCategoryItem(
+              name: "Todos",
+              icon: Icons.apps,
+              isSelected: boatProvider.selectedCategory == "Todos",
+              onTap: () => boatProvider.setCategory("Todos"),
+            ),
+            ...categoryProvider.categories.map((cat) {
+              return _buildCategoryItem(
+                name: cat.name,
+                icon: Icons.directions_boat,
+                isSelected: boatProvider.selectedCategory == cat.name,
+                onTap: () => boatProvider.setCategory(cat.name),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryItem({required String name, required IconData icon, required bool isSelected, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.only(right: 8),
+        width: 70,
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF0D233D) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: isSelected ? const Color(0xFF26A69A) : Colors.grey),
+            Text(name,
+              style: TextStyle(fontSize: 9, color: isSelected ? Colors.white : Colors.black87),
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -232,13 +265,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: TableCalendar(
         locale: 'es_ES',
@@ -274,18 +301,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           formatButtonTextStyle: TextStyle(color: Colors.white, fontSize: 12),
         ),
         calendarStyle: const CalendarStyle(
-          todayDecoration: BoxDecoration(
-            color: Color(0xFF36A98C),
-            shape: BoxShape.circle,
-          ),
-          selectedDecoration: BoxDecoration(
-            color: Color(0xFF0D233D),
-            shape: BoxShape.circle,
-          ),
-          markerDecoration: BoxDecoration(
-            color: Color(0xFFEB4E3D),
-            shape: BoxShape.circle,
-          ),
+          todayDecoration: BoxDecoration(color: Color(0xFF36A98C), shape: BoxShape.circle),
+          selectedDecoration: BoxDecoration(color: Color(0xFF0D233D), shape: BoxShape.circle),
+          markerDecoration: BoxDecoration(color: Color(0xFFEB4E3D), shape: BoxShape.circle),
         ),
         eventLoader: (day) {
           return provider.bookings.where((b) => isSameDay(b.date, day)).toList();
@@ -301,10 +319,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Detalles de Alquiler",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
+          const Text("Detalles de Alquiler", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           const SizedBox(height: 8),
           ...bookings.map((booking) {
             final boat = provider.getBoatById(booking.boatId);
@@ -313,12 +328,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               color: const Color(0xFFE8F0FE),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFF0D233D),
-                  child: Icon(Icons.person, color: Colors.white, size: 20),
-                ),
-                title: Text(boat?.name ?? "Cargando barco...",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                leading: const CircleAvatar(backgroundColor: Color(0xFF0D233D), child: Icon(Icons.person, color: Colors.white, size: 20)),
+                title: Text(boat?.name ?? "Cargando barco...", style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: FutureBuilder<DocumentSnapshot>(
                   future: FirebaseFirestore.instance.collection('users').doc(booking.userId).get(),
                   builder: (context, snapshot) {
@@ -332,85 +343,11 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                   },
                 ),
                 trailing: const Icon(Icons.info_outline, color: Color(0xFF0D233D)),
-                onTap: () {
-                  if (boat != null) {
-                    Navigator.pushNamed(context, '/details', arguments: boat);
-                  }
-                },
+                onTap: () { if (boat != null) Navigator.pushNamed(context, '/details', arguments: boat); },
               ),
             );
           })
         ],
-      ),
-    );
-  }
-
-  Widget _buildSearch(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: TextField(
-        onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
-        decoration: InputDecoration(
-          hintText: "Busca por nombre, categoría o matrícula...",
-          prefixIcon: const Icon(Icons.search),
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryFilters(BoatProvider provider) {
-    final categories = [
-      {"name": "Todos", "icon": Icons.apps},
-      {"name": "Lancha", "icon": Icons.directions_boat},
-      {"name": "Yate", "icon": Icons.directions_boat_filled},
-      {"name": "Velero", "icon": Icons.sailing},
-      {"name": "Catamarán", "icon": Icons.sailing_outlined},
-    ];
-
-    return Center(
-      child: SizedBox(
-        height: 75,
-        child: ListView.builder(
-          shrinkWrap: true,
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: categories.length,
-          itemBuilder: (context, index) {
-            final cat = categories[index];
-            final isSelected = provider.selectedCategory == cat["name"];
-            return GestureDetector(
-              onTap: () => provider.setCategory(cat["name"] as String),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-                width: 70,
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF0D233D) : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(cat["icon"] as IconData, size: 20, color: isSelected ? const Color(0xFF26A69A) : Colors.grey),
-                    Text(
-                      cat["name"] as String,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: isSelected ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
       ),
     );
   }

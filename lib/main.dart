@@ -55,7 +55,6 @@ class MyApp extends StatelessWidget {
         '/profile': (context) => const ProfilePage(),
         '/details': (context) => const BoatDetailsPage(),
         '/edit': (context) => const AdminBoatEditPage(),
-
       },
     );
   }
