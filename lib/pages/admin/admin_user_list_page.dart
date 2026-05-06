@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import 'admin_user_detail_page.dart';
+import 'admin_inventory_page.dart';
 
 class AdminUserListPage extends StatefulWidget {
   const AdminUserListPage({super.key});
@@ -14,7 +15,6 @@ class AdminUserListPage extends StatefulWidget {
 class _AdminUserListPageState extends State<AdminUserListPage> {
   String _searchQuery = '';
 
-  // Mantenemos tu lógica de imágenes que ya funciona
   ImageProvider? _getUserImage(String? path) {
     if (path == null || path.isEmpty) return null;
     return path.startsWith('assets/')
@@ -45,7 +45,7 @@ class _AdminUserListPageState extends State<AdminUserListPage> {
     final String myUid = authProvider.user?.uid ?? '';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), // Fondo gris muy claro premium
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: const Text('Gestión de Usuarios', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
@@ -53,9 +53,45 @@ class _AdminUserListPageState extends State<AdminUserListPage> {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const AdminInventoryPage()),
+                );
+              },
+              child: Container(
+                width: 55,
+                height: 55,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.home_filled,
+                  color: Color(0xFF0D233D),
+                  size: 30,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
       body: Column(
         children: [
-          // Buscador estilizado
           Container(
             padding: const EdgeInsets.all(16.0),
             color: Colors.white,
@@ -74,7 +110,6 @@ class _AdminUserListPageState extends State<AdminUserListPage> {
               ),
             ),
           ),
-
           Expanded(
             child: StreamBuilder<List<DocumentSnapshot>>(
               stream: _getUsersStream(myUid),
@@ -92,7 +127,7 @@ class _AdminUserListPageState extends State<AdminUserListPage> {
                 if (docs.isEmpty) return const Center(child: Text('No hay usuarios registrados.'));
 
                 return ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
                   itemCount: docs.length,
                   itemBuilder: (context, index) {
                     final data = docs[index].data() as Map<String, dynamic>;
@@ -141,7 +176,6 @@ class _AdminUserListPageState extends State<AdminUserListPage> {
                               ),
                             ),
                             const SizedBox(width: 15),
-                            // Información del usuario
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,7 +194,6 @@ class _AdminUserListPageState extends State<AdminUserListPage> {
                                     style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                                   ),
                                   const SizedBox(height: 8),
-                                  // Badge de Rol Estilizado
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(

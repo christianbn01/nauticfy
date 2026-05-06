@@ -42,10 +42,45 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.pushNamed(context, '/edit'),
-        backgroundColor: const Color(0xFF0D233D),
-        child: const Icon(Icons.add, color: Colors.white),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const SizedBox(width: 56),
+            GestureDetector(
+              onTap: () => Navigator.pushNamed(context, '/admin_inventory'),
+              child: Container(
+                width: 55,
+                height: 55,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.home_filled,
+                  color: Color(0xFF0D233D),
+                  size: 30,
+                ),
+              ),
+            ),
+            FloatingActionButton(
+              heroTag: "add_btn",
+              onPressed: () => Navigator.pushNamed(context, '/edit'),
+              backgroundColor: const Color(0xFF0D233D),
+              elevation: 4,
+              child: const Icon(Icons.add, color: Colors.white),
+            ),
+          ],
+        ),
       ),
       body: SafeArea(
         child: Column(
@@ -54,10 +89,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             _buildSearch(context),
             _buildCategoryFilters(boatProvider),
             _buildGlobalCalendar(boatProvider),
-
             if (selectedDayBookings.isNotEmpty)
               _buildSelectedBookingsList(boatProvider, selectedDayBookings),
-
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Align(
@@ -77,14 +110,17 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                   ? const Center(child: CircularProgressIndicator())
                   : ListView.builder(
                 itemCount: filteredBoats.length,
-                padding: const EdgeInsets.only(top: 0, bottom: 80),
+                padding: const EdgeInsets.only(top: 0, bottom: 100),
                 itemBuilder: (context, index) {
                   final boat = filteredBoats[index];
                   return BoatAdminCard(
                     boat: boat,
-                    onDelete: () => _showDeleteDialog(context, boatProvider, boat.id),
-                    onStatusChange: (status) => boatProvider.updateBoatStatus(boat.id, status),
-                    onTap: () => Navigator.pushNamed(context, '/details', arguments: boat),
+                    onDelete: () =>
+                        _showDeleteDialog(context, boatProvider, boat.id),
+                    onStatusChange: (status) =>
+                        boatProvider.updateBoatStatus(boat.id, status),
+                    onTap: () => Navigator.pushNamed(context, '/details',
+                        arguments: boat),
                   );
                 },
               ),
@@ -121,10 +157,12 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                     CircleAvatar(
                       radius: 18,
                       backgroundColor: Colors.transparent,
-                      backgroundImage: (user?.profileImageUrl != null && user!.profileImageUrl.isNotEmpty)
+                      backgroundImage: (user?.profileImageUrl != null &&
+                          user!.profileImageUrl.isNotEmpty)
                           ? AssetImage(user.profileImageUrl)
                           : null,
-                      child: (user?.profileImageUrl == null || user!.profileImageUrl.isEmpty)
+                      child: (user?.profileImageUrl == null ||
+                          user!.profileImageUrl.isEmpty)
                           ? const Icon(Icons.person, size: 20, color: Colors.red)
                           : null,
                     ),
@@ -135,12 +173,16 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           ),
           const Text(
             "Inventario Admin",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)),
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0D233D)),
           ),
           MenuAnchor(
             builder: (context, controller, child) {
               return IconButton(
-                icon: const Icon(Icons.notifications_none, size: 32, color: Color(0xFF0D233D)),
+                icon: const Icon(Icons.notifications_none,
+                    size: 32, color: Color(0xFF0D233D)),
                 onPressed: () {
                   if (controller.isOpen) {
                     controller.close();
@@ -155,7 +197,10 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 padding: EdgeInsets.all(12.0),
                 child: Text(
                   "Notificaciones",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D233D)),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Color(0xFF0D233D)),
                 ),
               ),
               const Divider(height: 1),
@@ -212,11 +257,16 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  Text(title,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text(subtitle,
+                      style:
+                      const TextStyle(fontSize: 12, color: Colors.black54)),
                   const SizedBox(height: 4),
-                  Text(time, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  Text(time,
+                      style: const TextStyle(fontSize: 10, color: Colors.grey)),
                 ],
               ),
             ),
@@ -294,7 +344,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  Widget _buildSelectedBookingsList(BoatProvider provider, List<Booking> bookings) {
+  Widget _buildSelectedBookingsList(
+      BoatProvider provider, List<Booking> bookings) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -311,7 +362,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             return Card(
               elevation: 0,
               color: const Color(0xFFE8F0FE),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               child: ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFF0D233D),
@@ -320,18 +372,28 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 title: Text(boat?.name ?? "Cargando barco...",
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: FutureBuilder<DocumentSnapshot>(
-                  future: FirebaseFirestore.instance.collection('users').doc(booking.userId).get(),
+                  future: FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(booking.userId)
+                      .get(),
                   builder: (context, snapshot) {
                     String cliente = "Cargando...";
                     if (snapshot.hasData && snapshot.data!.exists) {
-                      final userData = snapshot.data!.data() as Map<String, dynamic>;
-                      cliente = '${userData['firstName'] ?? ''} ${userData['lastName'] ?? ''}'.trim();
-                      if (cliente.isEmpty) cliente = userData['email'] ?? 'Usuario';
+                      final userData =
+                      snapshot.data!.data() as Map<String, dynamic>;
+                      cliente =
+                          '${userData['firstName'] ?? ''} ${userData['lastName'] ?? ''}'
+                              .trim();
+                      if (cliente.isEmpty) {
+                        cliente = userData['email'] ?? 'Usuario';
+                      }
                     }
-                    return Text("Cliente: $cliente\nMatrícula: ${booking.boatId}");
+                    return Text(
+                        "Cliente: $cliente\nMatrícula: ${booking.boatId}");
                   },
                 ),
-                trailing: const Icon(Icons.info_outline, color: Color(0xFF0D233D)),
+                trailing:
+                const Icon(Icons.info_outline, color: Color(0xFF0D233D)),
                 onTap: () {
                   if (boat != null) {
                     Navigator.pushNamed(context, '/details', arguments: boat);
@@ -349,7 +411,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: TextField(
-        onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
+        onChanged: (value) =>
+            context.read<BoatProvider>().setSearchQuery(value),
         decoration: InputDecoration(
           hintText: "Busca por nombre, categoría o matrícula...",
           prefixIcon: const Icon(Icons.search),
@@ -397,7 +460,11 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(cat["icon"] as IconData, size: 20, color: isSelected ? const Color(0xFF26A69A) : Colors.grey),
+                    Icon(cat["icon"] as IconData,
+                        size: 20,
+                        color: isSelected
+                            ? const Color(0xFF26A69A)
+                            : Colors.grey),
                     Text(
                       cat["name"] as String,
                       style: TextStyle(
@@ -415,18 +482,23 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  void _showDeleteDialog(BuildContext context, BoatProvider provider, String id) {
+  void _showDeleteDialog(
+      BuildContext context, BoatProvider provider, String id) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("¿Borrar barco?"),
         content: const Text("Esta acción no se puede deshacer."),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancelar")),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("Cancelar")),
           TextButton(
             onPressed: () async {
               await provider.deleteBoat(id);
-              if (context.mounted) Navigator.pop(context);
+              if (context.mounted) {
+                Navigator.pop(context);
+              }
             },
             child: const Text("Borrar", style: TextStyle(color: Colors.red)),
           ),
