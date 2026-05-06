@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
@@ -29,7 +30,7 @@ class _LoginPageState extends State<LoginPage> {
     if (user.role == 'admin') {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const AdminInventoryPage()),
+        MaterialPageRoute(builder: (context) => const AdminPanelPage()),
       );
       return;
     }
