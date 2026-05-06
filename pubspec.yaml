@@ -37,6 +37,7 @@ flutter:
     - assets/images/profile/
     - assets/images/splash/
     - assets/licenses/
+    - assets/images/button_image/
   fonts:
     - family: Montserrat
       fonts:
