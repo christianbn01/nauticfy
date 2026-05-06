@@ -4,6 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
+import '../../providers/category_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
 import 'notifications_page.dart';
@@ -27,6 +28,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<BoatProvider>().fetchBoats();
+        context.read<CategoryProvider>().fetchCategories();
       }
     });
   }
@@ -294,13 +296,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: TableCalendar(
         locale: 'es_ES',
@@ -336,18 +332,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           formatButtonTextStyle: TextStyle(color: Colors.white, fontSize: 12),
         ),
         calendarStyle: const CalendarStyle(
-          todayDecoration: BoxDecoration(
-            color: Color(0xFF36A98C),
-            shape: BoxShape.circle,
-          ),
-          selectedDecoration: BoxDecoration(
-            color: Color(0xFF0D233D),
-            shape: BoxShape.circle,
-          ),
-          markerDecoration: BoxDecoration(
-            color: Color(0xFFEB4E3D),
-            shape: BoxShape.circle,
-          ),
+          todayDecoration: BoxDecoration(color: Color(0xFF36A98C), shape: BoxShape.circle),
+          selectedDecoration: BoxDecoration(color: Color(0xFF0D233D), shape: BoxShape.circle),
+          markerDecoration: BoxDecoration(color: Color(0xFFEB4E3D), shape: BoxShape.circle),
         ),
         eventLoader: (day) {
           return provider.bookings.where((b) => isSameDay(b.date, day)).toList();
@@ -364,10 +351,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Detalles de Alquiler",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
+          const Text("Detalles de Alquiler", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           const SizedBox(height: 8),
           ...bookings.map((booking) {
             final boat = provider.getBoatById(booking.boatId);
@@ -377,12 +361,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFF0D233D),
-                  child: Icon(Icons.person, color: Colors.white, size: 20),
-                ),
-                title: Text(boat?.name ?? "Cargando barco...",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                leading: const CircleAvatar(backgroundColor: Color(0xFF0D233D), child: Icon(Icons.person, color: Colors.white, size: 20)),
+                title: Text(boat?.name ?? "Cargando barco...", style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: FutureBuilder<DocumentSnapshot>(
                   future: FirebaseFirestore.instance
                       .collection('users')
