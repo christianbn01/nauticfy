@@ -22,6 +22,12 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
   late String _selectedRole;
   bool _isLoading = false;
 
+  // Mapa para traducir los roles visualmente
+  final Map<String, String> _roleTranslations = {
+    'customer': 'CLIENTE',
+    'admin': 'ADMINISTRADOR',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +45,18 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
     _emailController.dispose();
     _phoneController.dispose();
     super.dispose();
+  }
+
+  // Traducción del estado de la licencia
+  String _translateLicenseStatus(String status) {
+    final Map<String, String> translations = {
+      'pending': 'PENDIENTE',
+      'accepted': 'ACEPTADA',
+      'rejected': 'RECHAZADA',
+      'none': 'SIN DATOS',
+      'verified': 'VERIFICADA',
+    };
+    return translations[status.toLowerCase()] ?? status.toUpperCase();
   }
 
   ImageProvider? _getUserImage(String? path) {
@@ -99,7 +117,7 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Text('Editar Usuario', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Editar rol', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         elevation: 0,
         backgroundColor: Colors.white,
@@ -109,7 +127,6 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            // Avatar
             CircleAvatar(
               radius: 55,
               backgroundColor: roleColor.withValues(alpha: 0.1),
@@ -137,7 +154,6 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
             ),
             const SizedBox(height: 20),
 
-            // Estado de Licencia y Gestión de Rol
             Container(
               padding: const EdgeInsets.all(20),
               decoration: _cardDecoration(),
@@ -147,7 +163,10 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text("Estado Licencia", style: TextStyle(fontWeight: FontWeight.bold)),
-                      _badge(licenseStatus.toUpperCase(), licenseStatus == 'verified' ? Colors.green : Colors.orange),
+                      _badge(
+                          _translateLicenseStatus(licenseStatus),
+                          (licenseStatus == 'verified' || licenseStatus == 'accepted') ? Colors.green : Colors.orange
+                      ),
                     ],
                   ),
                   const Divider(height: 30),
@@ -157,11 +176,15 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
                       const Text("Asignar Rol", style: TextStyle(fontWeight: FontWeight.bold)),
                       Wrap(
                         spacing: 8,
-                        children: ['customer', 'admin'].map((role) {
+                        children: ['customer', 'admin'].map((roleKey) {
                           return ChoiceChip(
-                            label: Text(role.toUpperCase(), style: const TextStyle(fontSize: 11)),
-                            selected: _selectedRole == role,
-                            onSelected: (val) => setState(() => _selectedRole = role),
+                            label: Text(
+                                _roleTranslations[roleKey]!,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)
+                            ),
+                            selected: _selectedRole == roleKey,
+                            selectedColor: roleKey == 'admin' ? Colors.red.shade100 : Colors.blue.shade100,
+                            onSelected: (val) => setState(() => _selectedRole = roleKey),
                           );
                         }).toList(),
                       ),
@@ -172,7 +195,6 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
             ),
             const SizedBox(height: 40),
 
-            // Botón Guardar
             _isLoading
                 ? const CircularProgressIndicator()
                 : SizedBox(

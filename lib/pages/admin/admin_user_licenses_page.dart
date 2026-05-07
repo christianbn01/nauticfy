@@ -40,6 +40,13 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
     super.dispose();
   }
 
+  ImageProvider? _getUserImage(String? path) {
+    if (path == null || path.isEmpty) return null;
+    return path.startsWith('assets/')
+        ? AssetImage(path) as ImageProvider
+        : NetworkImage(path) as ImageProvider;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -173,6 +180,7 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
     final license = userData['nautical_license'] as Map<String, dynamic>;
     final String docPath = license['document_url'] ?? '';
     final String status = license['status'] ?? 'none';
+    final String? imageUrl = userData['profile_image_url'];
 
     return Card(
       margin: const EdgeInsets.only(bottom: 15),
@@ -181,7 +189,10 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
         children: [
           ListTile(
             leading: CircleAvatar(
-              backgroundImage: AssetImage(userData['profile_image_url'] ?? 'assets/images/profile/hombre.jpg'),
+              backgroundImage: _getUserImage(imageUrl),
+              child: (imageUrl == null || imageUrl.isEmpty)
+                  ? const Icon(Icons.person)
+                  : null,
             ),
             title: Text("${userData['firstname'] ?? ''} ${userData['lastname'] ?? ''}"),
             subtitle: Text(userData['email'] ?? ''),

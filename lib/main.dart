@@ -52,7 +52,7 @@ class MyApp extends StatelessWidget {
         '/register': (context) => const RegisterPage(),
         '/inventory': (context) => const InventoryPage(),
         '/admin_inventory': (context) => const AdminInventoryPage(),
-        '/admin_users': (context) => const AdminUsersManagementPage(), // Cambio aquí
+        '/admin_users': (context) => const AdminUserListPage(),
         '/profile': (context) => const ProfilePage(),
         '/details': (context) => const BoatDetailsPage(),
         '/edit': (context) => const AdminBoatEditPage(),

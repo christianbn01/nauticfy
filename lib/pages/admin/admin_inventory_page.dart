@@ -7,7 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
-import 'notifications_page.dart'; // Importante para la navegación
+import 'notifications_page.dart';
 
 class AdminInventoryPage extends StatefulWidget {
   const AdminInventoryPage({super.key});
@@ -186,7 +186,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       backgroundColor: Colors.transparent,
                       backgroundImage: (user?.profileImageUrl != null &&
                           user!.profileImageUrl.isNotEmpty)
-                          ? AssetImage(user.profileImageUrl)
+                          ? (user.profileImageUrl.startsWith('http')
+                          ? NetworkImage(user.profileImageUrl)
+                          : AssetImage(user.profileImageUrl)) as ImageProvider
                           : null,
                       child: (user?.profileImageUrl == null ||
                           user!.profileImageUrl.isEmpty)
@@ -466,7 +468,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       ),
     );
   }
-
   Widget _buildCategoryFilters(BoatProvider provider) {
     final categories = [
       {"name": "Todos", "icon": Icons.apps},
@@ -476,48 +477,55 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       {"name": "Catamarán", "icon": Icons.sailing_outlined},
     ];
 
-    return Center(
-      child: SizedBox(
-        height: 75,
-        child: ListView.builder(
-          shrinkWrap: true,
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: categories.length,
-          itemBuilder: (context, index) {
-            final cat = categories[index];
-            final isSelected = provider.selectedCategory == cat["name"];
-            return GestureDetector(
-              onTap: () => provider.setCategory(cat["name"] as String),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-                width: 70,
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF0D233D) : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(cat["icon"] as IconData,
-                        size: 20,
-                        color: isSelected
-                            ? const Color(0xFF26A69A)
-                            : Colors.grey),
-                    Text(
-                      cat["name"] as String,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: isSelected ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
+    return Container(
+      height: 85,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        itemCount: categories.length,
+        itemBuilder: (context, index) {
+          final cat = categories[index];
+          final isSelected = provider.selectedCategory == cat["name"];
+          return GestureDetector(
+            onTap: () => provider.setCategory(cat["name"] as String),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              width: 80,
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFF0D233D) : Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 5,
+                    offset: const Offset(0, 2),
+                  )
+                ],
               ),
-            );
-          },
-        ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    cat["icon"] as IconData,
+                    size: 20,
+                    color: isSelected ? const Color(0xFF26A69A) : Colors.black45,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    cat["name"] as String,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isSelected ? Colors.white : Colors.black87,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
