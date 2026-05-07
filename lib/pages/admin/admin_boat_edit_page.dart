@@ -307,7 +307,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     );
   }
 
-  // MÉTODO CORREGIDO: Ajustado para que no sobre espacio por debajo
   Widget _buildAssetsGallery(ThemeData theme) {
     return SizedBox(
       // Reducimos la altura total del contenedor para que se ajuste al contenido
@@ -343,7 +342,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    // Forzamos a la imagen a ocupar todo el espacio disponible con BoxFit.cover
                     Image.asset(
                         path,
                         width: double.infinity,
