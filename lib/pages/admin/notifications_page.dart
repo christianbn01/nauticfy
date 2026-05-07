@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -8,6 +9,8 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
+  final ScrollController _scrollController = ScrollController();
+  bool _isFabVisible = true;
   final List<Map<String, dynamic>> _notifications = List.generate(
     10,
         (index) => {
@@ -16,6 +19,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'isRead': false,
     },
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(() {
+      if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
+        if (_isFabVisible) setState(() => _isFabVisible = false);
+      } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
+        if (!_isFabVisible) setState(() => _isFabVisible = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   void _deleteNotification(int index) {
     setState(() {
@@ -34,13 +55,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text(
           "Gestión de Notificaciones",
           style: TextStyle(color: Color(0xFF0D233D), fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF0D233D)),
         actions: [
           if (_notifications.isNotEmpty)
             TextButton.icon(
@@ -54,6 +75,46 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   style: TextStyle(color: Colors.redAccent)),
             ),
         ],
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: AnimatedSlide(
+        duration: const Duration(milliseconds: 300),
+        offset: _isFabVisible ? Offset.zero : const Offset(0, 2),
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 300),
+          opacity: _isFabVisible ? 1.0 : 0.0,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.pushNamed(context, '/admin_panel'),
+                  child: Container(
+                    width: 55,
+                    height: 55,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.home_filled,
+                      color: Color(0xFF0D233D),
+                      size: 30,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
       body: _notifications.isEmpty
           ? const Center(
@@ -71,7 +132,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
       )
           : ListView.builder(
-        padding: const EdgeInsets.all(16),
+        controller: _scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         itemCount: _notifications.length,
         itemBuilder: (context, index) {
           final notif = _notifications[index];
@@ -84,20 +146,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: ListTile(
               leading: CircleAvatar(
                 backgroundColor:
-                const Color(0xFF0D233D).withOpacity(0.1),
+                const Color(0xFF0D233D).withValues(alpha: 0.1),
                 child: Icon(
-                  isRead
-                      ? Icons.notifications_none
-                      : Icons.notifications,
+                  isRead ? Icons.notifications_none : Icons.notifications,
                   color: const Color(0xFF0D233D),
                 ),
               ),
               title: Text(
                 notif['title'] as String,
                 style: TextStyle(
-                  fontWeight: isRead
-                      ? FontWeight.normal
-                      : FontWeight.bold,
+                  fontWeight:
+                  isRead ? FontWeight.normal : FontWeight.bold,
                 ),
               ),
               subtitle: Text(notif['subtitle'] as String),

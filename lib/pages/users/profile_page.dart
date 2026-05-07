@@ -27,11 +27,6 @@ class _ProfilePageState extends State<ProfilePage> {
     'assets/images/profile/mujer.jpg',
   ];
 
-  final List<String> _availablePDFs = [
-    'assets/licenses/PER.pdf',
-    'assets/licenses/titulin.pdf',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -64,11 +59,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final authProvider = context.read<AuthProvider>();
     final boatProvider = context.read<BoatProvider>();
     final navigator = Navigator.of(context);
-
     await authProvider.signOut();
     boatProvider.clearSensitiveData();
     await boatProvider.fetchBoats();
-
     if (mounted) {
       navigator.pushNamedAndRemoveUntil('/', (route) => false);
     }
@@ -101,9 +94,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showAvatarSelector() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
         return Container(
           padding: const EdgeInsets.all(20),
@@ -111,10 +102,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                  'Selecciona una foto',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
-              ),
+              const Text('Selecciona una foto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 20),
               Expanded(
                 child: GridView.builder(
@@ -131,11 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         setState(() => _selectedAssetImage = path);
                         Navigator.pop(context);
                       },
-                      child: CircleAvatar(
-                        backgroundImage: path.startsWith('assets/')
-                            ? AssetImage(path) as ImageProvider
-                            : NetworkImage(path),
-                      ),
+                      child: CircleAvatar(backgroundImage: AssetImage(path)),
                     );
                   },
                 ),
@@ -147,34 +131,109 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _showPDFSelector() {
+  Future<void> _pickExternalFile() async {
+    setState(() {
+      _selectedAssetLicense = 'assets/licenses/PER.pdf';
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Documento adjuntado. Pulsa Guardar para procesar.')),
+      );
+    }
+  }
+
+  void _showLicenseManager() {
+    final authProvider = context.read<AuthProvider>();
+    final license = authProvider.user?.nauticalLicense;
+    final status = license?['status'] ?? 'none';
+    final reason = license?['rejection_reason'] ?? '';
+
+    Color statusColor;
+    String statusLabel;
+    switch (status) {
+      case 'accepted':
+        statusColor = Colors.green;
+        statusLabel = "ACEPTADA";
+        break;
+      case 'rejected':
+        statusColor = Colors.red;
+        statusLabel = "RECHAZADA";
+        break;
+      case 'pending':
+        statusColor = Colors.orange;
+        statusLabel = "PENDIENTE";
+        break;
+      default:
+        statusColor = Colors.grey;
+        statusLabel = "SIN SUBIR";
+    }
+
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
         return Container(
-          padding: const EdgeInsets.all(20),
-          height: 350,
+          padding: const EdgeInsets.all(25),
+          height: MediaQuery.of(context).size.height * 0.4,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Selecciona tu licencia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 15),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _availablePDFs.length,
-                  itemBuilder: (context, index) {
-                    final path = _availablePDFs[index];
-                    final name = path.split('/').last;
-                    return ListTile(
-                      leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-                      title: Text(name),
-                      onTap: () {
-                        setState(() => _selectedAssetLicense = path);
-                        Navigator.pop(context);
-                      },
-                    );
+              const Text('Gestión de Licencia', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 25),
+              const Text("Archivos actuales:", style: TextStyle(color: Colors.grey, fontSize: 13)),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.description, color: Color(0xFF0D233D)),
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Text(
+                        _selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "No hay archivo",
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 10),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (status == 'rejected' && reason.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text("Motivo: $reason", style: const TextStyle(color: Colors.red, fontSize: 12)),
+              ],
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    _pickExternalFile();
                   },
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text("Añadir Nueva Licencia"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D233D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
                 ),
               ),
             ],
@@ -190,10 +249,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mi Perfil'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Mi Perfil'), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
         child: Form(
@@ -207,9 +263,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     radius: 65,
                     backgroundColor: theme.colorScheme.primaryContainer,
                     backgroundImage: _selectedAssetImage != null && _selectedAssetImage!.isNotEmpty
-                        ? (_selectedAssetImage!.startsWith('assets/')
-                        ? AssetImage(_selectedAssetImage!) as ImageProvider
-                        : NetworkImage(_selectedAssetImage!))
+                        ? AssetImage(_selectedAssetImage!)
                         : null,
                     child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty)
                         ? Icon(Icons.person, size: 65, color: theme.colorScheme.primary)
@@ -225,7 +279,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
-// ...
               if (authProvider.user?.role == 'admin') ...[
                 const SizedBox(height: 12),
                 Container(
@@ -235,8 +288,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: Colors.red, width: 1),
                   ),
-                  child: const Text(
-                    'ADMINISTRADOR',
+                  child: const Text('ADMINISTRADOR',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red),
                   ),
                 ),
@@ -284,7 +336,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 leading: const Icon(Icons.picture_as_pdf),
                 title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia"),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                onTap: _showPDFSelector,
+                onTap: _showLicenseManager,
               ),
               const SizedBox(height: 40),
               authProvider.isLoading
@@ -301,13 +353,9 @@ class _ProfilePageState extends State<ProfilePage> {
                         assetLicensePath: _selectedAssetLicense,
                         assetImagePath: _selectedAssetImage,
                       );
-
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Perfil actualizado correctamente'),
-                            backgroundColor: Colors.green,
-                          ),
+                          const SnackBar(content: Text('Perfil actualizado correctamente'), backgroundColor: Colors.green),
                         );
                         Navigator.pop(context);
                       }

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
-import '../../providers/category_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
-import 'notifications_page.dart';
 
 class AdminInventoryPage extends StatefulWidget {
   const AdminInventoryPage({super.key});
@@ -20,149 +19,33 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
   CalendarFormat _calendarFormat = CalendarFormat.week;
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
+  final ScrollController _scrollController = ScrollController();
+  bool _isFabVisible = true;
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
+
+    _scrollController.addListener(() {
+      if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
+        if (_isFabVisible) setState(() => _isFabVisible = false);
+      } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
+        if (!_isFabVisible) setState(() => _isFabVisible = true);
+      }
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<BoatProvider>().fetchBoats();
-        context.read<CategoryProvider>().fetchCategories();
       }
     });
   }
 
-  void _showNotificationsOverlay(BuildContext context) {
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: '',
-      barrierColor: Colors.transparent,
-      pageBuilder: (context, _, __) {
-        return SafeArea(
-          child: Stack(
-            children: [
-              Positioned(
-                top: 60,
-                right: 8,
-                child: Material(
-                  elevation: 10,
-                  borderRadius: BorderRadius.circular(16),
-                  color: Colors.white,
-                  child: Container(
-                    width: 290,
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.all(14.0),
-                          child: Text(
-                            "Notificaciones",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Color(0xFF0D233D),
-                            ),
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        _buildOverlayNotificationItem(
-                          title: "Nueva Reserva",
-                          subtitle: "Un usuario ha solicitado el Catamarán Sea.",
-                          time: "Hace 2 min",
-                          isRead: false,
-                        ),
-                        _buildOverlayNotificationItem(
-                          title: "Mantenimiento",
-                          subtitle: "El Velero 'Libertad' requiere revisión técnica.",
-                          time: "Hoy 09:00",
-                          isRead: true,
-                        ),
-                        const Divider(height: 1),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const NotificationsPage(),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.notifications_active_outlined, size: 16),
-                              label: const Text("Gestionar todas"),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0D233D),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                textStyle: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildOverlayNotificationItem({
-    required String title,
-    required String subtitle,
-    required String time,
-    required bool isRead,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 5, right: 10),
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: isRead ? Colors.transparent : const Color(0xFF26A69A),
-              shape: BoxShape.circle,
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                const SizedBox(height: 4),
-                Text(time,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -176,10 +59,53 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.pushNamed(context, '/edit'),
-        backgroundColor: const Color(0xFF0D233D),
-        child: const Icon(Icons.add, color: Colors.white),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: AnimatedSlide(
+        duration: const Duration(milliseconds: 300),
+        offset: _isFabVisible ? Offset.zero : const Offset(0, 2),
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 300),
+          opacity: _isFabVisible ? 1.0 : 0.0,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const SizedBox(width: 56),
+                GestureDetector(
+                  onTap: () => Navigator.pushNamed(context, '/admin_panel'),
+                  child: Container(
+                    width: 55,
+                    height: 55,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.home_filled,
+                      color: Color(0xFF0D233D),
+                      size: 30,
+                    ),
+                  ),
+                ),
+                FloatingActionButton(
+                  heroTag: "add_btn",
+                  onPressed: () => Navigator.pushNamed(context, '/edit'),
+                  backgroundColor: const Color(0xFF0D233D),
+                  elevation: 4,
+                  child: const Icon(Icons.add, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         child: Column(
@@ -208,8 +134,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               child: boatProvider.isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView.builder(
+                controller: _scrollController,
                 itemCount: filteredBoats.length,
-                padding: const EdgeInsets.only(top: 0, bottom: 80),
+                padding: const EdgeInsets.only(top: 0, bottom: 100),
                 itemBuilder: (context, index) {
                   final boat = filteredBoats[index];
                   return BoatAdminCard(
@@ -218,8 +145,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                         _showDeleteDialog(context, boatProvider, boat.id),
                     onStatusChange: (status) =>
                         boatProvider.updateBoatStatus(boat.id, status),
-                    onTap: () => Navigator.pushNamed(
-                        context, '/details',
+                    onTap: () => Navigator.pushNamed(context, '/details',
                         arguments: boat),
                   );
                 },
@@ -272,20 +198,106 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             },
           ),
           const Text(
-            "Ocean Rent Admin",
+            "Inventario Admin",
             style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF0D233D)),
           ),
-          Builder(
-            builder: (context) => IconButton(
-              icon: const Icon(Icons.notifications_none,
-                  size: 32, color: Color(0xFF0D233D)),
-              onPressed: () => _showNotificationsOverlay(context),
-            ),
+          MenuAnchor(
+            builder: (context, controller, child) {
+              return IconButton(
+                icon: const Icon(Icons.notifications_none,
+                    size: 32, color: Color(0xFF0D233D)),
+                onPressed: () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+              );
+            },
+            menuChildren: [
+              const Padding(
+                padding: EdgeInsets.all(12.0),
+                child: Text(
+                  "Notificaciones",
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Color(0xFF0D233D)),
+                ),
+              ),
+              const Divider(height: 1),
+              _buildNotificationItem(
+                title: "Nueva Reserva",
+                subtitle: "Un usuario ha solicitado el Catamarán Sea.",
+                time: "Hace 2 min",
+                isRead: false,
+              ),
+              _buildNotificationItem(
+                title: "Mantenimiento",
+                subtitle: "El Velero 'Libertad' requiere revisión técnica.",
+                time: "Hoy 09:00",
+                isRead: true,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: TextButton(
+                  onPressed: () {},
+                  child: const Center(child: Text("Gestionar todas")),
+                ),
+              )
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationItem({
+    required String title,
+    required String subtitle,
+    required String time,
+    required bool isRead,
+  }) {
+    return MenuItemButton(
+      onPressed: () {},
+      child: Container(
+        width: 280,
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 6, right: 10),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: isRead ? Colors.transparent : const Color(0xFF26A69A),
+                shape: BoxShape.circle,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style:
+                      const TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 4),
+                  Text(time,
+                      style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -296,7 +308,13 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: TableCalendar(
         locale: 'es_ES',
@@ -332,9 +350,18 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           formatButtonTextStyle: TextStyle(color: Colors.white, fontSize: 12),
         ),
         calendarStyle: const CalendarStyle(
-          todayDecoration: BoxDecoration(color: Color(0xFF36A98C), shape: BoxShape.circle),
-          selectedDecoration: BoxDecoration(color: Color(0xFF0D233D), shape: BoxShape.circle),
-          markerDecoration: BoxDecoration(color: Color(0xFFEB4E3D), shape: BoxShape.circle),
+          todayDecoration: BoxDecoration(
+            color: Color(0xFF36A98C),
+            shape: BoxShape.circle,
+          ),
+          selectedDecoration: BoxDecoration(
+            color: Color(0xFF0D233D),
+            shape: BoxShape.circle,
+          ),
+          markerDecoration: BoxDecoration(
+            color: Color(0xFFEB4E3D),
+            shape: BoxShape.circle,
+          ),
         ),
         eventLoader: (day) {
           return provider.bookings.where((b) => isSameDay(b.date, day)).toList();
@@ -351,7 +378,10 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Detalles de Alquiler", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const Text(
+            "Detalles de Alquiler",
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
           const SizedBox(height: 8),
           ...bookings.map((booking) {
             final boat = provider.getBoatById(booking.boatId);
@@ -361,8 +391,12 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               child: ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0xFF0D233D), child: Icon(Icons.person, color: Colors.white, size: 20)),
-                title: Text(boat?.name ?? "Cargando barco...", style: const TextStyle(fontWeight: FontWeight.bold)),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFF0D233D),
+                  child: Icon(Icons.person, color: Colors.white, size: 20),
+                ),
+                title: Text(boat?.name ?? "Cargando barco...",
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: FutureBuilder<DocumentSnapshot>(
                   future: FirebaseFirestore.instance
                       .collection('users')
@@ -376,15 +410,16 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       cliente =
                           '${userData['firstName'] ?? ''} ${userData['lastName'] ?? ''}'
                               .trim();
-                      if (cliente.isEmpty)
+                      if (cliente.isEmpty) {
                         cliente = userData['email'] ?? 'Usuario';
+                      }
                     }
                     return Text(
                         "Cliente: $cliente\nMatrícula: ${booking.boatId}");
                   },
                 ),
-                trailing: const Icon(Icons.info_outline,
-                    color: Color(0xFF0D233D)),
+                trailing:
+                const Icon(Icons.info_outline, color: Color(0xFF0D233D)),
                 onTap: () {
                   if (boat != null) {
                     Navigator.pushNamed(context, '/details', arguments: boat);
@@ -392,7 +427,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 },
               ),
             );
-          }),
+          })
         ],
       ),
     );
@@ -442,8 +477,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               onTap: () => provider.setCategory(cat["name"] as String),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                margin:
-                const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+                margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
                 width: 70,
                 decoration: BoxDecoration(
                   color: isSelected ? const Color(0xFF0D233D) : Colors.white,
@@ -488,7 +522,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           TextButton(
             onPressed: () async {
               await provider.deleteBoat(id);
-              if (context.mounted) Navigator.pop(context);
+              if (context.mounted) {
+                Navigator.pop(context);
+              }
             },
             child: const Text("Borrar", style: TextStyle(color: Colors.red)),
           ),

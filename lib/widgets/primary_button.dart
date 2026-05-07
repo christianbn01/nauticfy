@@ -9,7 +9,7 @@ class PrimaryButton extends StatelessWidget {
     super.key,
     required this.text,
     required this.onPressed,
-    this.isLoading = false, // Para el estado de carga del sprint
+    this.isLoading = false,
   });
 
   @override
