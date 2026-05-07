@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
+import 'notifications_page.dart'; // Importante para la navegación
 
 class AdminInventoryPage extends StatefulWidget {
   const AdminInventoryPage({super.key});
@@ -176,8 +177,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.red.withValues(alpha: 0.1),
-                        border: Border.all(color: Colors.red, width: 1.5),
+                        color: const Color(0xFF0D233D).withValues(alpha: 0.1),
+                        border: Border.all(color: const Color(0xFF0D233D), width: 1.5),
                       ),
                     ),
                     CircleAvatar(
@@ -189,7 +190,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                           : null,
                       child: (user?.profileImageUrl == null ||
                           user!.profileImageUrl.isEmpty)
-                          ? const Icon(Icons.person, size: 20, color: Colors.red)
+                          ? const Icon(Icons.person, size: 20, color: Color(0xFF0D233D))
                           : null,
                     ),
                   ],
@@ -245,8 +246,21 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8.0),
                 child: TextButton(
-                  onPressed: () {},
-                  child: const Center(child: Text("Gestionar todas")),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const NotificationsPage()),
+                    );
+                  },
+                  child: Center(
+                    child: Text(
+                      "Gestionar todas",
+                      style: TextStyle(
+                        color: Theme.of(context).primaryColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ),
               )
             ],
