@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/boat_provider.dart';
-import '../users/profile_page.dart';
 import 'register_page.dart';
 import '../admin/admin_inventory_page.dart';
 import '../users/inventory_page.dart';
@@ -29,15 +29,7 @@ class _LoginPageState extends State<LoginPage> {
     if (user.role == 'admin') {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const AdminInventoryPage()),
-      );
-      return;
-    }
-
-    if (user.firstName.isEmpty || user.lastName.isEmpty) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const ProfilePage()),
+        MaterialPageRoute(builder: (context) => const AdminPanelPage()),
       );
     } else {
       Navigator.pushReplacement(
@@ -75,12 +67,20 @@ class _LoginPageState extends State<LoginPage> {
               height: 150,
               decoration: BoxDecoration(
                 color: colorScheme.primary,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(15),
               ),
               child: Center(
-                child: Text('R',
-                    style: theme.textTheme.displayLarge?.copyWith(
-                        color: colorScheme.secondary, fontSize: 80)),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: Image.asset(
+                    'assets/images/splash/logo_bg.png',
+                    width: 150,
+                    height: 150,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.directions_boat, size: 80, color: Colors.white),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 50),

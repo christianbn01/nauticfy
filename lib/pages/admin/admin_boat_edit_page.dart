@@ -74,36 +74,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
       _isInit = false;
     }
   }
-
-  void _showAddCategoryDialog() {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nueva Categoría'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'Ej: Moto de agua'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              final categoryName = controller.text.trim();
-              if (categoryName.isNotEmpty) {
-                final navigator = Navigator.of(context);
-                final provider = context.read<CategoryProvider>();
-                await provider.addCategory(categoryName);
-                navigator.pop();
-              }
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> saveBoat() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -150,9 +120,24 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(editingBoat == null ? '¡Barco creado!' : '¡Cambios guardados!'),
+            content: Text(
+              editingBoat == null ? '¡Barco creado!' : '¡Cambios guardados!',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
             backgroundColor: const Color(0xFF36A98C),
             behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            margin: EdgeInsets.only(
+              bottom: MediaQuery.of(context).size.height - 190,
+              left: 20,
+              right: 20,
+            ),
           ),
         );
       }
@@ -257,7 +242,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                           initialValue: categoryController.text.isEmpty ? null : categoryController.text,
                           decoration: const InputDecoration(
                             labelText: 'Categoría',
-                            prefixIcon: Icon(Icons.category, color: Colors.blueGrey),
+                            prefixIcon: Icon(Icons.category),
                             border: OutlineInputBorder(),
                             contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 15),
                           ),
@@ -266,11 +251,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                           }).toList(),
                           onChanged: (val) => setState(() => categoryController.text = val!),
                           validator: (v) => v == null ? 'Campo obligatorio' : null,
-                        ),
-                        TextButton.icon(
-                          onPressed: _showAddCategoryDialog,
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Añadir nueva', style: TextStyle(fontSize: 12)),
                         ),
                       ],
                     ),

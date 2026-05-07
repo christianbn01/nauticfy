@@ -1,5 +1,5 @@
 name: ocean_rent
-description: "A new Flutter project."
+description: "Ocean Rent - Alquiler de barcos"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -27,6 +27,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_native_splash: ^2.4.0
+  flutter_launcher_icons: ^0.13.1
 
 flutter:
   uses-material-design: true
@@ -35,6 +37,7 @@ flutter:
     - assets/icons/
     - assets/images/boats/
     - assets/images/profile/
+    - assets/images/splash/
     - assets/licenses/
   fonts:
     - family: Montserrat
@@ -47,3 +50,17 @@ flutter:
       fonts:
         - asset: assets/fonts/OpenSans-Regular.ttf
           weight: 400
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/images/splash/logo_bg.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/splash/logo_bg.png"
+
+flutter_native_splash:
+  color: "#ffffff"
+  image: assets/images/splash/logo_bg.png
+  android_12:
+    image: assets/images/splash/logo_bg.png
+    color: "#ffffff"

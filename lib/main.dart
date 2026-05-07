@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_list_page.dart';
 import 'package:ocean_rent/providers/review_provider.dart';
 import 'package:provider/provider.dart';
@@ -55,6 +56,7 @@ class MyApp extends StatelessWidget {
         '/profile': (context) => const ProfilePage(),
         '/details': (context) => const BoatDetailsPage(),
         '/edit': (context) => const AdminBoatEditPage(),
+        '/admin_panel' : (context) => const AdminPanelPage(),
 
       },
     );
@@ -79,7 +81,7 @@ class AuthWrapper extends StatelessWidget {
     }
 
     if (authProvider.user!.role == 'admin') {
-      return const AdminInventoryPage();
+      return const AdminPanelPage();
     }
 
     return const InventoryPage();
