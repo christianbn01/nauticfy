@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/config/theme/app_theme.dart';
+import '../../providers/auth_provider.dart';
 import 'admin_inventory_page.dart';
 import 'admin_user_list_page.dart';
-import 'admin_user_detail_page.dart';
 import 'notifications_page.dart';
-
-// ════════════════════════════════════════════════════════════════════════════
-//  AdminPanelPage — Panel de Administración
-// ════════════════════════════════════════════════════════════════════════════
+import 'admin_user_licenses_page.dart';
 
 class AdminPanelPage extends StatefulWidget {
   const AdminPanelPage({super.key});
@@ -22,7 +20,6 @@ class _AdminPanelPageState extends State<AdminPanelPage>
   final List<Animation<Offset>> _slideAnimations = [];
   final List<Animation<double>> _fadeAnimations = [];
 
-  // Los ítems se inicializan en initState para tener acceso a context
   late final List<_MenuItemData> _items;
 
   @override
@@ -34,27 +31,27 @@ class _AdminPanelPageState extends State<AdminPanelPage>
         label: 'LICENCIAS',
         subtitle: 'Gestión de licencias',
         icon: Icons.verified_outlined,
-        backgroundImage: 'assets/images/bg_licencias.png', // ← CAMBIA
+        backgroundImage: 'assets/images/bg_licencias.png',
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const AdminUserListPage()),
+          MaterialPageRoute(builder: (_) => const AdminUserLicensesPage()),
         ),
       ),
       _MenuItemData(
         label: 'PERFILES',
         subtitle: 'Usuarios y roles',
         icon: Icons.person_outline_rounded,
-        backgroundImage: 'assets/images/bg_perfiles.png', // ← CAMBIA
+        backgroundImage: 'assets/images/bg_perfiles.png',
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const AdminUserListPage()),
+          MaterialPageRoute(builder: (_) => const AdminUsersManagementPage()),
         ),
       ),
       _MenuItemData(
         label: 'INVENTARIO',
         subtitle: 'Control de activos',
         icon: Icons.inventory_2_outlined,
-        backgroundImage: 'assets/images/bg_inventario.png', // ← CAMBIA
+        backgroundImage: 'assets/images/bg_inventario.png',
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const AdminInventoryPage()),
@@ -64,7 +61,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
         label: 'NOTIFICACIONES',
         subtitle: 'Alertas del sistema',
         icon: Icons.notifications_outlined,
-        backgroundImage: 'assets/images/bg_notificaciones.png', // ← CAMBIA
+        backgroundImage: 'assets/images/bg_notificaciones.png',
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const NotificationsPage()),
@@ -112,6 +109,8 @@ class _AdminPanelPageState extends State<AdminPanelPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final authProvider = context.watch<AuthProvider>();
+    final userImageUrl = authProvider.user?.profileImageUrl;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -119,36 +118,43 @@ class _AdminPanelPageState extends State<AdminPanelPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
-            // ── Top Bar ───────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               child: Row(
                 children: [
-                  // Avatar
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.secondary, width: 2),
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/admin_avatar.png', // ← CAMBIA
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: AppColors.primary.withValues(alpha: 0.08),
-                          child: const Icon(Icons.person,
-                              color: AppColors.primary, size: 24),
+                  GestureDetector(
+                    onTap: () => Navigator.pushNamed(context, '/profile'),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.secondary, width: 2),
+                      ),
+                      child: ClipOval(
+                        child: userImageUrl != null && userImageUrl.isNotEmpty
+                            ? Image.network(
+                          userImageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            child: const Icon(Icons.person,
+                                color: AppColors.primary, size: 24),
+                          ),
+                        )
+                            : Image.asset(
+                          'assets/images/profile/hombre.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            child: const Icon(Icons.person,
+                                color: AppColors.primary, size: 24),
+                          ),
                         ),
                       ),
                     ),
                   ),
-
                   const SizedBox(width: 12),
-
-                  // Saludo
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -161,7 +167,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                         ),
                       ),
                       Text(
-                        'Administrador', // ← CAMBIA por nombre real
+                        'Administrador',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: AppColors.primary,
@@ -170,80 +176,10 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                       ),
                     ],
                   ),
-
                   const Spacer(),
-
-                  // Logo R
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.25),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'R',
-                        style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(width: 10),
-
-                  // Notificaciones
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(Icons.notifications_outlined,
-                            color: AppColors.primary, size: 22),
-                      ),
-                      Positioned(
-                        top: 9,
-                        right: 9,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: AppColors.secondary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
-
-            // ── Separador accent ──────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
@@ -268,10 +204,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                 ],
               ),
             ),
-
             const SizedBox(height: 16),
-
-            // ── Título ────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
@@ -297,10 +230,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                 ],
               ),
             ),
-
             const SizedBox(height: 28),
-
-            // ── Grid 2×2 ─────────────────────────────────────────────
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -325,7 +255,6 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                 ),
               ),
             ),
-
             const SizedBox(height: 16),
           ],
         ),
@@ -333,10 +262,6 @@ class _AdminPanelPageState extends State<AdminPanelPage>
     );
   }
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-//  _AdminCard
-// ════════════════════════════════════════════════════════════════════════════
 
 class _AdminCard extends StatefulWidget {
   const _AdminCard({required this.data});
@@ -352,9 +277,12 @@ class _AdminCardState extends State<_AdminCard> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown:   (_) => setState(() => _pressed = true),
-      onTapUp:     (_) { setState(() => _pressed = false); widget.data.onPressed(); },
-      onTapCancel: ()  => setState(() => _pressed = false),
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.data.onPressed();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
         scale: _pressed ? 0.96 : 1.0,
         duration: const Duration(milliseconds: 120),
@@ -383,7 +311,6 @@ class _AdminCardState extends State<_AdminCard> {
           clipBehavior: Clip.antiAlias,
           child: Stack(
             children: [
-              // Imagen de fondo
               Positioned.fill(
                 child: Image.asset(
                   widget.data.backgroundImage,
@@ -393,8 +320,6 @@ class _AdminCardState extends State<_AdminCard> {
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
-
-              // Círculo decorativo esquina
               Positioned(
                 right: -20,
                 top: -20,
@@ -410,14 +335,11 @@ class _AdminCardState extends State<_AdminCard> {
                   ),
                 ),
               ),
-
-              // Contenido
               Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Icono
                     Container(
                       width: 44,
                       height: 44,
@@ -432,10 +354,7 @@ class _AdminCardState extends State<_AdminCard> {
                       child: Icon(widget.data.icon,
                           color: AppColors.secondary, size: 22),
                     ),
-
                     const Spacer(),
-
-                    // Título
                     Text(
                       widget.data.label,
                       style: const TextStyle(
@@ -446,10 +365,7 @@ class _AdminCardState extends State<_AdminCard> {
                         letterSpacing: 1.0,
                       ),
                     ),
-
                     const SizedBox(height: 3),
-
-                    // Subtítulo
                     Text(
                       widget.data.subtitle,
                       style: TextStyle(
@@ -458,10 +374,7 @@ class _AdminCardState extends State<_AdminCard> {
                         color: Colors.grey[600],
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
-                    // Línea + flecha
                     Row(
                       children: [
                         Expanded(
@@ -485,10 +398,6 @@ class _AdminCardState extends State<_AdminCard> {
     );
   }
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-//  Modelo de datos
-// ════════════════════════════════════════════════════════════════════════════
 
 class _MenuItemData {
   const _MenuItemData({
