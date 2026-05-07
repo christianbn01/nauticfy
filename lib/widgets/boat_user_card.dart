@@ -4,11 +4,13 @@ import '../models/boat_model.dart';
 class BoatUserCard extends StatefulWidget {
   final Boat boat;
   final VoidCallback? onReserve;
+  final VoidCallback onTap;
 
   const BoatUserCard({
     super.key,
     required this.boat,
     this.onReserve,
+    required this.onTap,
   });
 
   @override
@@ -46,204 +48,208 @@ class _BoatUserCardState extends State<BoatUserCard> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                ),
-                child: Container(
-                  width: double.infinity,
-                  height: 190,
-                  color: Colors.grey[200],
-                  child: widget.boat.images.isNotEmpty
-                      ? PageView.builder(
-                    controller: _pageController,
-                    onPageChanged: (index) {
-                      setState(() => _currentImageIndex = index);
-                    },
-                    itemCount: widget.boat.images.length,
-                    itemBuilder: (context, index) {
-                      final imagePath = widget.boat.images[index];
-                      return Image.asset(
-                        imagePath.contains('assets/')
-                            ? imagePath
-                            : 'assets/images/boats/$imagePath',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                        const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
-                      );
-                    },
-                  )
-                      : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
-                ),
-              ),
-              // Rating badge
-              Positioned(
-                top: 12,
-                right: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(10),
+      child: InkWell( // InkWell dentro del Container para respetar el borde y sombra
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
                   ),
-                  child: Row(
+                  child: Container(
+                    width: double.infinity,
+                    height: 190,
+                    color: Colors.grey[200],
+                    child: widget.boat.images.isNotEmpty
+                        ? PageView.builder(
+                      controller: _pageController,
+                      onPageChanged: (index) {
+                        setState(() => _currentImageIndex = index);
+                      },
+                      itemCount: widget.boat.images.length,
+                      itemBuilder: (context, index) {
+                        final imagePath = widget.boat.images[index];
+                        return Image.asset(
+                          imagePath.contains('assets/')
+                              ? imagePath
+                              : 'assets/images/boats/$imagePath',
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                          const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
+                        );
+                      },
+                    )
+                        : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
+                  ),
+                ),
+                // Rating badge
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.star, color: Colors.amber, size: 16),
+                        const SizedBox(width: 2),
+                        Text(
+                          widget.boat.ratingAvg.toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            color: Color(0xFF0D233D),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Indicadores de imágenes
+                if (widget.boat.images.length > 1)
+                  Positioned(
+                    bottom: 12,
+                    left: 0,
+                    right: 0,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(
+                        widget.boat.images.length,
+                            (index) => Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _currentImageIndex == index
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.star, color: Colors.amber, size: 16),
-                      const SizedBox(width: 2),
                       Text(
-                        widget.boat.ratingAvg.toString(),
+                        widget.boat.name,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontSize: 20,
                           color: Color(0xFF0D233D),
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            "${widget.boat.pricePerDay.toInt()}€",
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: Color(0xFF0D233D),
+                            ),
+                          ),
+                          const Text(
+                            "/día",
+                            style: TextStyle(color: Colors.grey, fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.people_outline, size: 16, color: Colors.grey),
+                      const SizedBox(width: 4),
+                      Text(
+                        "${widget.boat.capacity} per",
+                        style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                      ),
+                      const SizedBox(width: 12),
+                      const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Licencia: ${widget.boat.requiredLicense}",
+                        style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.boat.portName,
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: widget.onTap, // Usamos la misma función para consistencia
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D233D),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            elevation: 0,
+                          ),
+                          child: const Text('Ver detalles', style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: widget.boat.isAvailable ? widget.onReserve : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: widget.boat.isAvailable
+                                ? const Color(0xFF26A69A)
+                                : const Color(0xFFEF5350).withValues(alpha: 0.1),
+                            foregroundColor: widget.boat.isAvailable ? Colors.white : const Color(0xFFEF5350),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: widget.boat.isAvailable
+                                  ? BorderSide.none
+                                  : const BorderSide(color: Color(0xFFEF5350)),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: Text(
+                            widget.boat.isAvailable ? 'Reservar' : 'No disponible',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
-              // Indicadores de imágenes
-              if (widget.boat.images.length > 1)
-                Positioned(
-                  bottom: 12,
-                  left: 0,
-                  right: 0,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      widget.boat.images.length,
-                          (index) => Container(
-                        width: 8,
-                        height: 8,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _currentImageIndex == index
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      widget.boat.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                        color: Color(0xFF0D233D),
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          "${widget.boat.pricePerDay.toInt()}€",
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: Color(0xFF0D233D),
-                          ),
-                        ),
-                        const Text(
-                          "/día",
-                          style: TextStyle(color: Colors.grey, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.people_outline, size: 16, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(
-                      "${widget.boat.capacity} per",
-                      style: TextStyle(color: Colors.grey[700], fontSize: 13),
-                    ),
-                    const SizedBox(width: 12),
-                    const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(
-                      "Licencia: ${widget.boat.requiredLicense}",
-                      style: TextStyle(color: Colors.grey[700], fontSize: 13),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(
-                      widget.boat.portName,
-                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pushNamed(context, '/details', arguments: widget.boat),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0D233D),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          elevation: 0,
-                        ),
-                        child: const Text('Ver detalles', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: widget.boat.isAvailable ? widget.onReserve : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: widget.boat.isAvailable
-                              ? const Color(0xFF26A69A)
-                              : const Color(0xFFEF5350).withValues(alpha: 0.1),
-                          foregroundColor: widget.boat.isAvailable ? Colors.white : const Color(0xFFEF5350),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: widget.boat.isAvailable
-                                ? BorderSide.none
-                                : const BorderSide(color: Color(0xFFEF5350)),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: Text(
-                          widget.boat.isAvailable ? 'Reservar' : 'No disponible',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

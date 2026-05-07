@@ -35,6 +35,9 @@ class _InventoryPageState extends State<InventoryPage> {
                   final boat = filteredBoats[index];
                   return BoatUserCard(
                     boat: boat,
+                    onTap: () {
+                      Navigator.pushNamed(context, '/details', arguments: boat);
+                    },
                     onReserve: () {
                       final auth = context.read<AuthProvider>();
                       if (auth.user != null) {
