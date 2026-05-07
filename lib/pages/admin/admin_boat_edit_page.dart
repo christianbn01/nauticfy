@@ -74,6 +74,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
       _isInit = false;
     }
   }
+
   Future<void> saveBoat() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -123,16 +124,11 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
             content: Text(
               editingBoat == null ? '¡Barco creado!' : '¡Cambios guardados!',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             backgroundColor: const Color(0xFF36A98C),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: EdgeInsets.only(
               bottom: MediaQuery.of(context).size.height - 190,
               left: 20,
@@ -176,10 +172,8 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 enabled: editingBoat == null,
                 prefixIcon: Icons.badge,
                 validator: (v) {
-                  if (v == null || v.isEmpty) return 'Campo obligatorio';
-                  if (!matriculaRegex.hasMatch(v.toUpperCase())) {
-                    return 'Formato no válido (Ej: 6ª-BA-2-123-24)';
-                  }
+                  if (v == null || v.isEmpty) return 'Obligatorio';
+                  if (!matriculaRegex.hasMatch(v.toUpperCase())) return 'Formato inválido';
                   return null;
                 },
               ),
@@ -189,7 +183,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 labelText: 'Nombre del Barco',
                 hintText: 'Introduce el nombre',
                 prefixIcon: Icons.directions_boat,
-                validator: (v) => v!.isEmpty ? 'Campo obligatorio' : null,
+                validator: (v) => v!.isEmpty ? 'Obligatorio' : null,
               ),
               const SizedBox(height: 16),
               Row(
@@ -202,16 +196,10 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       hintText: '0.00',
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       prefixIcon: Icons.euro,
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Campo obligatorio';
-                        final n = double.tryParse(v);
-                        if (n == null) return 'Solo se admiten números';
-                        if (n <= 0) return 'Debe ser mayor a 0';
-                        return null;
-                      },
+                      validator: (v) => (double.tryParse(v ?? '') ?? 0) <= 0 ? 'Inválido' : null,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: CustomTextField(
                       controller: depositController,
@@ -219,13 +207,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       hintText: '0.00',
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       prefixIcon: Icons.security,
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Campo obligatorio';
-                        final n = double.tryParse(v);
-                        if (n == null) return 'Solo se admiten números';
-                        if (n <= 0) return 'Debe ser mayor a 0';
-                        return null;
-                      },
+                      validator: (v) => (double.tryParse(v ?? '') ?? 0) <= 0 ? 'Inválido' : null,
                     ),
                   ),
                 ],
@@ -235,27 +217,38 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: categoryController.text.isEmpty ? null : categoryController.text,
-                          decoration: const InputDecoration(
-                            labelText: 'Categoría',
-                            prefixIcon: Icon(Icons.category),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 15),
-                          ),
-                          items: categoryProvider.categories.map((cat) {
-                            return DropdownMenuItem(value: cat.name, child: Text(cat.name));
-                          }).toList(),
-                          onChanged: (val) => setState(() => categoryController.text = val!),
-                          validator: (v) => v == null ? 'Campo obligatorio' : null,
-                        ),
-                      ],
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      alignment: Alignment.centerLeft,
+                      initialValue: categoryController.text.isEmpty ? null : categoryController.text,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoría',
+                        prefixIcon: Icon(Icons.category, size: 20),
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        isDense: true,
+                      ),
+                      selectedItemBuilder: (BuildContext context) {
+                        return categoryProvider.categories.map<Widget>((cat) {
+                          return Text(
+                            cat.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: const TextStyle(fontSize: 13),
+                          );
+                        }).toList();
+                      },
+                      items: categoryProvider.categories.map((cat) {
+                        return DropdownMenuItem(
+                            value: cat.name,
+                            child: Text(cat.name, style: const TextStyle(fontSize: 14))
+                        );
+                      }).toList(),
+                      onChanged: (val) => setState(() => categoryController.text = val!),
+                      validator: (v) => v == null ? 'Requerido' : null,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: CustomTextField(
                       controller: capacityController,
@@ -263,18 +256,12 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       hintText: 'Ej: 6',
                       keyboardType: TextInputType.number,
                       prefixIcon: Icons.people,
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Campo obligatorio';
-                        final n = int.tryParse(v);
-                        if (n == null) return 'Solo se admiten números';
-                        if (n <= 0) return 'Debe ser mayor a 0';
-                        return null;
-                      },
+                      validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? 'Inválido' : null,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -284,17 +271,17 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                       labelText: 'Licencia',
                       hintText: 'PNB, PER...',
                       prefixIcon: Icons.assignment_ind,
-                      validator: (v) => v!.isEmpty ? 'Campo obligatorio' : null,
+                      validator: (v) => v!.isEmpty ? 'Requerido' : null,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: CustomTextField(
                       controller: portNameController,
                       labelText: 'Puerto Base',
                       hintText: 'Nombre del puerto',
                       prefixIcon: Icons.anchor,
-                      validator: (v) => v!.isEmpty ? 'Campo obligatorio' : null,
+                      validator: (v) => v!.isEmpty ? 'Requerido' : null,
                     ),
                   ),
                 ],
@@ -312,6 +299,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 onPressed: saveBoat,
                 isLoading: boatProvider.isLoading,
               ),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -319,9 +307,11 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     );
   }
 
+  // MÉTODO CORREGIDO: Ajustado para que no sobre espacio por debajo
   Widget _buildAssetsGallery(ThemeData theme) {
     return SizedBox(
-      height: 130,
+      // Reducimos la altura total del contenedor para que se ajuste al contenido
+      height: 100,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -337,42 +327,43 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
               });
             },
             child: Container(
-              margin: const EdgeInsets.only(right: 12),
-              width: 100,
-              child: Column(
-                children: [
-                  Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected ? theme.colorScheme.primary : Colors.grey.shade300,
-                        width: isSelected ? 3 : 1,
-                      ),
+              margin: const EdgeInsets.only(right: 12, bottom: 2), // Un poco de margen inferior para sombra
+              width: 90,
+              // Eliminado el height fijo aquí para dejar que el layout mande
+              alignment: Alignment.center, // Centramos la imagen por si acaso
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected ? theme.colorScheme.primary : Colors.grey.shade300,
+                  width: isSelected ? 3 : 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Forzamos a la imagen a ocupar todo el espacio disponible con BoxFit.cover
+                    Image.asset(
+                        path,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: Stack(
-                        children: [
-                          Image.asset(path, width: 100, height: 100, fit: BoxFit.cover),
-                          if (isSelected)
-                            Positioned(
-                              right: 4,
-                              top: 4,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.check, color: Colors.white, size: 18),
-                              ),
-                            ),
-                        ],
+                    if (isSelected)
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.check, color: Colors.white, size: 16),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );

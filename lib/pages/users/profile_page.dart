@@ -4,6 +4,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/boat_provider.dart';
+import '../../../core/config/theme/app_theme.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -27,6 +28,11 @@ class _ProfilePageState extends State<ProfilePage> {
     'assets/images/profile/mujer.jpg',
   ];
 
+  final List<String> _availableLicenses = [
+    'assets/licenses/PER.pdf',
+    'assets/licenses/titulin.pdf',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +45,31 @@ class _ProfilePageState extends State<ProfilePage> {
       _selectedAssetImage = user.profileImageUrl;
       _selectedAssetLicense = user.nauticalLicense['document_url'];
     }
+  }
+
+  void _showTopSnackBar(BuildContext context, String message, Color color) {
+    // Verificamos antes de usar el context
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: EdgeInsets.only(
+          bottom: MediaQuery.of(context).size.height - 160,
+          right: 20,
+          left: 20,
+        ),
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   String? _validateOnlyLetters(String? value) {
@@ -55,191 +86,116 @@ class _ProfilePageState extends State<ProfilePage> {
     return null;
   }
 
-  void _handleLogout() async {
-    final authProvider = context.read<AuthProvider>();
-    final boatProvider = context.read<BoatProvider>();
-    final navigator = Navigator.of(context);
-    await authProvider.signOut();
-    boatProvider.clearSensitiveData();
-    await boatProvider.fetchBoats();
-    if (mounted) {
-      navigator.pushNamedAndRemoveUntil('/', (route) => false);
-    }
-  }
-
-  void _showLogoutConfirmation(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("¿Cerrar sesión?"),
-        content: const Text("Tendrás que volver a identificarte para realizar reservas."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _handleLogout();
-            },
-            child: const Text("Cerrar Sesión", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAvatarSelector() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          height: 300,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Selecciona una foto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 20),
-              Expanded(
-                child: GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 15,
-                    mainAxisSpacing: 15,
-                  ),
-                  itemCount: _availableAvatars.length,
-                  itemBuilder: (context, index) {
-                    final path = _availableAvatars[index];
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() => _selectedAssetImage = path);
-                        Navigator.pop(context);
-                      },
-                      child: CircleAvatar(backgroundImage: AssetImage(path)),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _pickExternalFile() async {
-    setState(() {
-      _selectedAssetLicense = 'assets/licenses/PER.pdf';
-    });
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Documento adjuntado. Pulsa Guardar para procesar.')),
-      );
-    }
-  }
-
   void _showLicenseManager() {
     final authProvider = context.read<AuthProvider>();
     final license = authProvider.user?.nauticalLicense;
-    final status = license?['status'] ?? 'none';
+
+    final String status = (license?['document_url'] == null || license?['document_url'] == '')
+        ? 'none'
+        : (license?['status'] ?? 'none');
+
     final reason = license?['rejection_reason'] ?? '';
 
     Color statusColor;
     String statusLabel;
     switch (status) {
-      case 'accepted':
-        statusColor = Colors.green;
-        statusLabel = "ACEPTADA";
-        break;
-      case 'rejected':
-        statusColor = Colors.red;
-        statusLabel = "RECHAZADA";
-        break;
-      case 'pending':
-        statusColor = Colors.orange;
-        statusLabel = "PENDIENTE";
-        break;
-      default:
-        statusColor = Colors.grey;
-        statusLabel = "SIN SUBIR";
+      case 'accepted': statusColor = Colors.green; statusLabel = "ACEPTADA"; break;
+      case 'rejected': statusColor = Colors.red; statusLabel = "RECHAZADA"; break;
+      case 'pending': statusColor = Colors.orange; statusLabel = "PENDIENTE"; break;
+      default: statusColor = Colors.grey; statusLabel = "SIN SUBIR";
     }
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(25),
-          height: MediaQuery.of(context).size.height * 0.4,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Gestión de Licencia', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 25),
-              const Text("Archivos actuales:", style: TextStyle(color: Colors.grey, fontSize: 13)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.description, color: Color(0xFF0D233D)),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        _selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "No hay archivo",
-                        style: const TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 10),
-                      ),
-                    ),
-                  ],
-                ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(25),
+        height: MediaQuery.of(context).size.height * 0.4,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Gestión de Licencia', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 25),
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: Colors.grey.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
               ),
-              if (status == 'rejected' && reason.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text("Motivo: $reason", style: const TextStyle(color: Colors.red, fontSize: 12)),
-              ],
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    _pickExternalFile();
-                  },
-                  icon: const Icon(Icons.upload_file),
-                  label: const Text("Añadir Nueva Licencia"),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D233D),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.description, color: Color(0xFF0D233D)),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Text(
+                      _selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "No hay archivo",
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
                   ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(statusLabel, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 10)),
+                  ),
+                ],
+              ),
+            ),
+            if (status == 'rejected' && reason.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text("Motivo: $reason", style: const TextStyle(color: Colors.red, fontSize: 12)),
+            ],
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _showLicenseAssetSelector();
+                },
+                icon: const Icon(Icons.upload_file),
+                label: const Text("Cambiar Licencia"),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D233D),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showLicenseAssetSelector() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Selecciona tu licencia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 15),
+            ..._availableLicenses.map((path) => ListTile(
+              leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+              title: Text(path.split('/').last),
+              onTap: () {
+                setState(() => _selectedAssetLicense = path);
+                Navigator.pop(context);
+              },
+            )),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
     );
   }
 
@@ -256,13 +212,14 @@ class _ProfilePageState extends State<ProfilePage> {
           key: _formKey,
           child: Column(
             children: [
+              // Avatar Section
               Stack(
                 alignment: Alignment.bottomRight,
                 children: [
                   CircleAvatar(
                     radius: 65,
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    backgroundImage: _selectedAssetImage != null && _selectedAssetImage!.isNotEmpty
+                    backgroundImage: (_selectedAssetImage != null && _selectedAssetImage!.isNotEmpty)
                         ? AssetImage(_selectedAssetImage!)
                         : null,
                     child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty)
@@ -270,7 +227,27 @@ class _ProfilePageState extends State<ProfilePage> {
                         : null,
                   ),
                   GestureDetector(
-                    onTap: _showAvatarSelector,
+                    onTap: () {
+                      showModalBottomSheet(
+                        context: context,
+                        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                        builder: (context) => Container(
+                          padding: const EdgeInsets.all(20),
+                          height: 300,
+                          child: GridView.builder(
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 15, mainAxisSpacing: 15),
+                            itemCount: _availableAvatars.length,
+                            itemBuilder: (context, index) => GestureDetector(
+                              onTap: () {
+                                setState(() => _selectedAssetImage = _availableAvatars[index]);
+                                Navigator.pop(context);
+                              },
+                              child: CircleAvatar(backgroundImage: AssetImage(_availableAvatars[index])),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                     child: CircleAvatar(
                       radius: 20,
                       backgroundColor: theme.colorScheme.primary,
@@ -279,6 +256,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
+
               if (authProvider.user?.role == 'admin') ...[
                 const SizedBox(height: 12),
                 Container(
@@ -293,43 +271,23 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ],
+
               const SizedBox(height: 30),
-              CustomTextField(
-                controller: _emailController,
-                hintText: 'Email',
-                prefixIcon: Icons.email_outlined,
-                enabled: false,
-              ),
+
+              CustomTextField(controller: _emailController, hintText: 'Email', prefixIcon: Icons.email_outlined, enabled: false),
               const SizedBox(height: 15),
-              CustomTextField(
-                controller: _firstNameController,
-                hintText: 'Nombre',
-                prefixIcon: Icons.person_outline,
-                validator: _validateOnlyLetters,
-              ),
+              CustomTextField(controller: _firstNameController, hintText: 'Nombre', prefixIcon: Icons.person_outline, validator: _validateOnlyLetters),
               const SizedBox(height: 15),
-              CustomTextField(
-                controller: _lastNameController,
-                hintText: 'Apellidos',
-                prefixIcon: Icons.badge_outlined,
-                validator: _validateOnlyLetters,
-              ),
+              CustomTextField(controller: _lastNameController, hintText: 'Apellidos', prefixIcon: Icons.badge_outlined, validator: _validateOnlyLetters),
               const SizedBox(height: 15),
-              CustomTextField(
-                controller: _phoneController,
-                hintText: 'Teléfono',
-                prefixIcon: Icons.phone_android_outlined,
-                keyboardType: TextInputType.phone,
-                validator: _validateOnlyNumbers,
-              ),
+              CustomTextField(controller: _phoneController, hintText: 'Teléfono', prefixIcon: Icons.phone_android_outlined, keyboardType: TextInputType.phone, validator: _validateOnlyNumbers),
+
               const SizedBox(height: 30),
               const Divider(),
               const SizedBox(height: 20),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text("Licencia Náutica", style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
+              const Align(alignment: Alignment.centerLeft, child: Text("Licencia Náutica", style: TextStyle(fontWeight: FontWeight.bold))),
               const SizedBox(height: 10),
+
               ListTile(
                 tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -338,7 +296,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: _showLicenseManager,
               ),
+
               const SizedBox(height: 40),
+
               authProvider.isLoading
                   ? const CircularProgressIndicator()
                   : PrimaryButton(
@@ -353,27 +313,33 @@ class _ProfilePageState extends State<ProfilePage> {
                         assetLicensePath: _selectedAssetLicense,
                         assetImagePath: _selectedAssetImage,
                       );
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Perfil actualizado correctamente'), backgroundColor: Colors.green),
-                        );
-                        Navigator.pop(context);
-                      }
+
+                      if (!context.mounted) return;
+                      _showTopSnackBar(context, 'Perfil actualizado correctamente', AppColors.secondary);
+                      Navigator.pop(context);
                     } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-                        );
-                      }
+                      if (!context.mounted) return;
+                      _showTopSnackBar(context, 'Error: $e', Colors.red);
                     }
                   }
                 },
               ),
+
               const SizedBox(height: 15),
+
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => _showLogoutConfirmation(context),
+                  onPressed: () async {
+                    final auth = context.read<AuthProvider>();
+                    final boats = context.read<BoatProvider>();
+                    await auth.signOut();
+                    boats.clearSensitiveData();
+                    await boats.fetchBoats();
+
+                    if (!context.mounted) return;
+                    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                  },
                   icon: const Icon(Icons.logout, color: Colors.red),
                   label: const Text("Cerrar Sesión", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
