@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/config/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/notification_provider.dart';
 import 'admin_inventory_page.dart';
 import 'admin_user_list_page.dart';
 import 'notifications_page.dart';
@@ -90,7 +91,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                       height: 46,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.primary.withValues(alpha: 0.1),
+                        color: AppColors.primary.withOpacity(0.1), // Usamos withOpacity para evitar errores de versión
                         border: Border.all(color: AppColors.secondary, width: 2),
                         image: imageProvider != null
                             ? DecorationImage(image: imageProvider, fit: BoxFit.cover)
@@ -125,7 +126,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
               ),
             ),
 
-            // Decoración visual (líneas)
+            // Decoración visual
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
@@ -143,7 +144,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                     width: 8,
                     height: 3,
                     decoration: BoxDecoration(
-                      color: AppColors.secondary.withValues(alpha: 0.4),
+                      color: AppColors.secondary.withOpacity(0.4),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -153,7 +154,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
 
             const SizedBox(height: 16),
 
-            // Título de la página
+            // Título de la sección
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
@@ -194,7 +195,24 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                     childAspectRatio: 0.88,
                   ),
                   itemBuilder: (context, index) {
-                    return _AdminCard(data: _items[index]);
+                    final item = _items[index];
+
+                    if (item.label == 'ALERTAS') {
+                      return Consumer<NotificationProvider>(
+                        builder: (context, provider, _) {
+                          return _AdminCard(
+                            data: _MenuItemData(
+                              label: item.label,
+                              subtitle: item.subtitle,
+                              icon: item.icon,
+                              onPressed: item.onPressed,
+                              badgeCount: provider.unreadCount, // Sincronizado con el provider
+                            ),
+                          );
+                        },
+                      );
+                    }
+                    return _AdminCard(data: item);
                   },
                 ),
               ),
@@ -239,7 +257,7 @@ class _AdminCardState extends State<_AdminCard> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
+                color: Colors.black.withOpacity(0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -258,7 +276,7 @@ class _AdminCardState extends State<_AdminCard> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.10),
+                      color: AppColors.primary.withOpacity(0.10),
                       width: 18,
                     ),
                   ),
@@ -269,24 +287,56 @@ class _AdminCardState extends State<_AdminCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Icono
+                    // Icono con Badge centrado
                     Container(
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.secondary.withValues(alpha: 0.10),
+                        color: AppColors.secondary.withOpacity(0.10),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.secondary.withValues(alpha: 0.30),
+                          color: AppColors.secondary.withOpacity(0.30),
                           width: 1,
                         ),
                       ),
-                      child: Icon(widget.data.icon, color: AppColors.secondary, size: 22),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(widget.data.icon, color: AppColors.secondary, size: 22),
+                          if (widget.data.badgeCount > 0)
+                            Positioned(
+                              top: -2,
+                              right: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFE74C3C),
+                                  shape: BoxShape.circle,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '${widget.data.badgeCount}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
 
-                    const Expanded(child: SizedBox()), // Empuja el contenido al fondo
+                    const Expanded(child: SizedBox()),
 
-
+                    // Textos descriptivos
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -321,13 +371,12 @@ class _AdminCardState extends State<_AdminCard> {
 
                     const SizedBox(height: 10),
 
-                    // Línea y flecha inferior
                     Row(
                       children: [
                         Expanded(
                           child: Container(
                             height: 1,
-                            color: AppColors.secondary.withValues(alpha: 0.25),
+                            color: AppColors.secondary.withOpacity(0.25),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -351,10 +400,12 @@ class _MenuItemData {
     required this.subtitle,
     required this.icon,
     required this.onPressed,
+    this.badgeCount = 0,
   });
 
   final String label;
   final String subtitle;
   final IconData icon;
   final VoidCallback onPressed;
+  final int badgeCount;
 }

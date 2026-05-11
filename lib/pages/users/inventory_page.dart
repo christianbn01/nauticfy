@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/boat_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../widgets/boat_user_card.dart';
 
 class InventoryPage extends StatefulWidget {
@@ -38,15 +39,25 @@ class _InventoryPageState extends State<InventoryPage> {
                     onTap: () {
                       Navigator.pushNamed(context, '/details', arguments: boat);
                     },
-                    onReserve: () {
+                    onReserve: () async {
                       final auth = context.read<AuthProvider>();
+                      final nav = Navigator.of(context);
+
                       if (auth.user != null) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Reservando ${boat.name}...'),
-                            backgroundColor: Colors.green,
-                          ),
+                            const SnackBar(content: Text('Enviando solicitud...'))
                         );
+
+                        try {
+                          await context.read<NotificationProvider>().sendBookingNotification(
+                              auth.user!,
+                              boat
+                          );
+
+                          debugPrint("Notificación enviada correctamente");
+                        } catch (e) {
+                          debugPrint("Error fatal al enviar: $e");
+                        }
                       } else {
                         _showLoginRequiredDialog(context);
                       }

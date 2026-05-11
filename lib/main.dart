@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_list_page.dart';
+import 'package:ocean_rent/providers/notification_provider.dart';
 import 'package:ocean_rent/providers/review_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -31,6 +33,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => BoatProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
         ChangeNotifierProvider(create: (_) => ReviewProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: const MyApp(),
     ),
@@ -62,24 +65,46 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class AuthWrapper extends StatelessWidget {
+class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
+
+  @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  String? _lastUid;
 
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final user = authProvider.user;
+    
+    if (user?.uid != _lastUid) {
+      _lastUid = user?.uid;
 
-    if (authProvider.isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final notificationProvider = context.read<NotificationProvider>();
+
+        if (user != null) {
+
+          String collection = user.role == 'admin' ? 'admins' : 'users';
+          final userRef = FirebaseFirestore.instance.collection(collection).doc(user.uid);
+
+          notificationProvider.initialize(userRef);
+        } else {
+
+          notificationProvider.stopListening();
+        }
+      });
     }
 
-    if (authProvider.user == null) {
+
+    if (user == null) {
       return const InventoryPage();
     }
 
-    if (authProvider.user!.role == 'admin') {
+    if (user.role == 'admin') {
       return const AdminPanelPage();
     }
 
