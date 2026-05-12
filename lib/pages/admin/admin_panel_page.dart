@@ -91,7 +91,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                       height: 46,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.primary.withOpacity(0.1), // Usamos withOpacity para evitar errores de versión
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         border: Border.all(color: AppColors.secondary, width: 2),
                         image: imageProvider != null
                             ? DecorationImage(image: imageProvider, fit: BoxFit.cover)
@@ -144,7 +144,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                     width: 8,
                     height: 3,
                     decoration: BoxDecoration(
-                      color: AppColors.secondary.withOpacity(0.4),
+                      color: AppColors.secondary.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -257,7 +257,7 @@ class _AdminCardState extends State<_AdminCard> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -276,7 +276,7 @@ class _AdminCardState extends State<_AdminCard> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: AppColors.primary.withOpacity(0.10),
+                      color: AppColors.primary.withValues(alpha:0.10),
                       width: 18,
                     ),
                   ),
@@ -292,10 +292,10 @@ class _AdminCardState extends State<_AdminCard> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.secondary.withOpacity(0.10),
+                        color: AppColors.secondary.withValues(alpha:0.10),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.secondary.withOpacity(0.30),
+                          color: AppColors.secondary.withValues(alpha:0.30),
                           width: 1,
                         ),
                       ),
@@ -376,7 +376,7 @@ class _AdminCardState extends State<_AdminCard> {
                         Expanded(
                           child: Container(
                             height: 1,
-                            color: AppColors.secondary.withOpacity(0.25),
+                            color: AppColors.secondary.withValues(alpha:0.25),
                           ),
                         ),
                         const SizedBox(width: 6),

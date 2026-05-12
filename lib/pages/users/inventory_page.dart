@@ -41,7 +41,6 @@ class _InventoryPageState extends State<InventoryPage> {
                     },
                     onReserve: () async {
                       final auth = context.read<AuthProvider>();
-                      final nav = Navigator.of(context);
 
                       if (auth.user != null) {
                         ScaffoldMessenger.of(context).showSnackBar(

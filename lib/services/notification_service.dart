@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/notification_model.dart';
 
 class NotificationService {
@@ -13,7 +14,9 @@ class NotificationService {
     try {
       await _db.collection('notifications').add(notification.toMap());
     } catch (e) {
-      print("Error al enviar notificación: $e");
+      if (kDebugMode) {
+        print("Error al enviar notificación: $e");
+      }
     }
   }
 

@@ -33,7 +33,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
     super.dispose();
   }
 
-  // Usamos DocumentReference para que coincida con el tipo de dato de Firestore
   Future<void> _markAsRead(String docId, DocumentReference userRef) async {
     try {
       await FirebaseFirestore.instance.collection('notifications').doc(docId).update({
@@ -56,7 +55,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     final authProvider = context.read<AuthProvider>();
 
-    // Determinamos la colección y creamos la referencia del usuario actual
     final String collection = authProvider.user!.role == 'admin' ? 'admins' : 'users';
     final userRef = FirebaseFirestore.instance.collection(collection).doc(authProvider.user!.uid);
 
@@ -71,7 +69,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
         backgroundColor: Colors.white,
         elevation: 0,
-        // Botón opcional para volver atrás si no usas el FAB
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF0D233D), size: 20),
           onPressed: () => Navigator.pop(context),
@@ -80,7 +77,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('notifications')
-        // Filtro por objeto de referencia real
             .where('recipients_id', arrayContains: userRef)
             .orderBy('createdAt', descending: true)
             .snapshots(),
@@ -117,7 +113,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
               final data = doc.data() as Map<String, dynamic>;
               final List<dynamic> readBy = data['readBy'] ?? [];
 
-              // Comparamos paths para verificar si ya está leída
               final bool isRead = readBy.any((ref) =>
               (ref is DocumentReference) ? ref.path == userRef.path : ref == userRef.path
               );
@@ -130,7 +125,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF0D233D).withOpacity(0.1),
+                    backgroundColor: const Color(0xFF0D233D).withValues(alpha: 0.1),
                     child: Icon(
                       isRead ? Icons.notifications_none : Icons.notifications,
                       color: const Color(0xFF0D233D),
@@ -180,7 +175,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
