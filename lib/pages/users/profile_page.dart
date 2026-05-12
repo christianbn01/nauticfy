@@ -5,6 +5,7 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/boat_provider.dart';
 import '../../../core/config/theme/app_theme.dart';
+import '../../providers/notification_provider.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -306,7 +307,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 onPressed: () async {
                   if (_formKey.currentState!.validate()) {
                     try {
-                      await authProvider.updateUserData(
+                      final auth = context.read<AuthProvider>();
+                      final notificationProv = context.read<NotificationProvider>();
+
+                      final String? oldLicense = auth.user?.nauticalLicense['document_url'];
+
+                      await auth.updateUserData(
                         firstName: _firstNameController.text.trim(),
                         lastName: _lastNameController.text.trim(),
                         phoneNumber: _phoneController.text.trim(),
@@ -314,10 +320,24 @@ class _ProfilePageState extends State<ProfilePage> {
                         assetImagePath: _selectedAssetImage,
                       );
 
+                      if (_selectedAssetLicense != null && _selectedAssetLicense != oldLicense) {
+                        debugPrint("Detectado cambio de licencia. Enviando notificación...");
+
+                        final currentUser = auth.user;
+                        if (currentUser != null) {
+                          await notificationProv.sendLicenseNotification(currentUser);
+                          debugPrint("Notificación de licencia creada con éxito.");
+                        } else {
+                          debugPrint("Error: El usuario es nulo tras la actualización.");
+                        }
+                      }
+
                       if (!context.mounted) return;
                       _showTopSnackBar(context, 'Perfil actualizado correctamente', AppColors.secondary);
                       Navigator.pop(context);
+
                     } catch (e) {
+                      debugPrint("Error en el proceso de guardado/notificación: $e");
                       if (!context.mounted) return;
                       _showTopSnackBar(context, 'Error: $e', Colors.red);
                     }

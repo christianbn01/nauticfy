@@ -22,7 +22,6 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
   late String _selectedRole;
   bool _isLoading = false;
 
-  // Mapa para traducir los roles visualmente
   final Map<String, String> _roleTranslations = {
     'customer': 'CLIENTE',
     'admin': 'ADMINISTRADOR',
@@ -47,7 +46,6 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
     super.dispose();
   }
 
-  // Traducción del estado de la licencia
   String _translateLicenseStatus(String status) {
     final Map<String, String> translations = {
       'pending': 'PENDIENTE',
@@ -162,7 +160,9 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Estado Licencia", style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Expanded(
+                        child: Text("Estado Licencia", style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
                       _badge(
                           _translateLicenseStatus(licenseStatus),
                           (licenseStatus == 'verified' || licenseStatus == 'accepted') ? Colors.green : Colors.orange
@@ -173,9 +173,14 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Asignar Rol", style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Expanded(
+                        child: Text("Asignar Rol", style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                      // Wrap previene el overflow permitiendo que los chips bajen de fila si es necesario
                       Wrap(
                         spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.end,
                         children: ['customer', 'admin'].map((roleKey) {
                           return ChoiceChip(
                             label: Text(
@@ -184,7 +189,9 @@ class _AdminUserDetailPageState extends State<AdminUserDetailPage> {
                             ),
                             selected: _selectedRole == roleKey,
                             selectedColor: roleKey == 'admin' ? Colors.red.shade100 : Colors.blue.shade100,
-                            onSelected: (val) => setState(() => _selectedRole = roleKey),
+                            onSelected: (val) {
+                              if (val) setState(() => _selectedRole = roleKey);
+                            },
                           );
                         }).toList(),
                       ),

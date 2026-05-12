@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -11,14 +14,6 @@ class NotificationsPage extends StatefulWidget {
 class _NotificationsPageState extends State<NotificationsPage> {
   final ScrollController _scrollController = ScrollController();
   bool _isFabVisible = true;
-  final List<Map<String, dynamic>> _notifications = List.generate(
-    10,
-        (index) => {
-      'title': 'Notificación ${index + 1}',
-      'subtitle': 'Este es el detalle de la notificación para gestionar la flota.',
-      'isRead': false,
-    },
-  );
 
   @override
   void initState() {
@@ -38,43 +33,128 @@ class _NotificationsPageState extends State<NotificationsPage> {
     super.dispose();
   }
 
-  void _deleteNotification(int index) {
-    setState(() {
-      _notifications.removeAt(index);
-    });
+  Future<void> _markAsRead(String docId, DocumentReference userRef) async {
+    try {
+      await FirebaseFirestore.instance.collection('notifications').doc(docId).update({
+        'readBy': FieldValue.arrayUnion([userRef])
+      });
+    } catch (e) {
+      debugPrint("Error al marcar como leída: $e");
+    }
   }
 
-  void _markAsRead(int index) {
-    setState(() {
-      _notifications[index]['isRead'] = true;
-    });
+  Future<void> _deleteNotification(String docId) async {
+    try {
+      await FirebaseFirestore.instance.collection('notifications').doc(docId).delete();
+    } catch (e) {
+      debugPrint("Error al eliminar notificación: $e");
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = context.read<AuthProvider>();
+
+    final String collection = authProvider.user!.role == 'admin' ? 'admins' : 'users';
+    final userRef = FirebaseFirestore.instance.collection(collection).doc(authProvider.user!.uid);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        centerTitle: true,
         title: const Text(
-          "Gestión de Notificaciones",
+          "Gestión de Alertas",
           style: TextStyle(color: Color(0xFF0D233D), fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
-        actions: [
-          if (_notifications.isNotEmpty)
-            TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  _notifications.clear();
-                });
-              },
-              icon: const Icon(Icons.delete_sweep, color: Colors.redAccent),
-              label: const Text("Eliminar todas",
-                  style: TextStyle(color: Colors.redAccent)),
-            ),
-        ],
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF0D233D), size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('notifications')
+            .where('recipients_id', arrayContains: userRef)
+            .orderBy('createdAt', descending: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text("Error: ${snapshot.error}"));
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final docs = snapshot.data?.docs ?? [];
+
+          if (docs.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey),
+                  SizedBox(height: 12),
+                  Text("No hay notificaciones", style: TextStyle(color: Colors.grey, fontSize: 16)),
+                ],
+              ),
+            );
+          }
+
+          return ListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            itemCount: docs.length,
+            itemBuilder: (context, index) {
+              final doc = docs[index];
+              final data = doc.data() as Map<String, dynamic>;
+              final List<dynamic> readBy = data['readBy'] ?? [];
+
+              final bool isRead = readBy.any((ref) =>
+              (ref is DocumentReference) ? ref.path == userRef.path : ref == userRef.path
+              );
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                elevation: isRead ? 0 : 2,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                color: isRead ? Colors.white : const Color(0xFFE8F0FE),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFF0D233D).withValues(alpha: 0.1),
+                    child: Icon(
+                      isRead ? Icons.notifications_none : Icons.notifications,
+                      color: const Color(0xFF0D233D),
+                    ),
+                  ),
+                  title: Text(
+                    data['title'] ?? 'Notificación',
+                    style: TextStyle(
+                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                      color: const Color(0xFF0D233D),
+                    ),
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4.0),
+                    child: Text(
+                      data['body'] ?? '',
+                      style: TextStyle(color: Colors.grey[700]),
+                    ),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () => _deleteNotification(doc.id),
+                  ),
+                  onTap: () => _markAsRead(doc.id, userRef),
+                ),
+              );
+            },
+          );
+        },
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: AnimatedSlide(
@@ -85,90 +165,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
           opacity: _isFabVisible ? 1.0 : 0.0,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, '/admin_panel'),
-                  child: Container(
-                    width: 55,
-                    height: 55,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+            child: GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                width: 55,
+                height: 55,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
-                    child: const Icon(
-                      Icons.home_filled,
-                      color: Color(0xFF0D233D),
-                      size: 30,
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+                child: const Icon(Icons.home_filled, color: Color(0xFF0D233D), size: 30),
+              ),
             ),
           ),
         ),
-      ),
-      body: _notifications.isEmpty
-          ? const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.notifications_off_outlined,
-                size: 64, color: Colors.grey),
-            SizedBox(height: 12),
-            Text(
-              "No hay notificaciones",
-              style: TextStyle(color: Colors.grey, fontSize: 16),
-            ),
-          ],
-        ),
-      )
-          : ListView.builder(
-        controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-        itemCount: _notifications.length,
-        itemBuilder: (context, index) {
-          final notif = _notifications[index];
-          final bool isRead = notif['isRead'] as bool;
-          return Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-            color: isRead ? Colors.white : const Color(0xFFE8F0FE),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor:
-                const Color(0xFF0D233D).withValues(alpha: 0.1),
-                child: Icon(
-                  isRead ? Icons.notifications_none : Icons.notifications,
-                  color: const Color(0xFF0D233D),
-                ),
-              ),
-              title: Text(
-                notif['title'] as String,
-                style: TextStyle(
-                  fontWeight:
-                  isRead ? FontWeight.normal : FontWeight.bold,
-                ),
-              ),
-              subtitle: Text(notif['subtitle'] as String),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline,
-                    color: Colors.redAccent),
-                onPressed: () => _deleteNotification(index),
-              ),
-              onTap: () => _markAsRead(index),
-            ),
-          );
-        },
       ),
     );
   }

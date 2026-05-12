@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "301706780511",
+    "firebase_url": "https://oceanrent-bb6e8-default-rtdb.europe-west1.firebasedatabase.app",
     "project_id": "oceanrent-bb6e8",
     "storage_bucket": "oceanrent-bb6e8.firebasestorage.app"
   },
@@ -13,6 +14,14 @@
         }
       },
       "oauth_client": [
+        {
+          "client_id": "301706780511-hdh8nacv77m6qdeo3hb1b9lkh5rjc08k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "es.zaitec.ocean_rent",
+            "certificate_hash": "6af42def1c888f0cb31c6feb2a5ff18d3f24ad37"
+          }
+        },
         {
           "client_id": "301706780511-pb6vqh1ndmnvjkl6kk72a6eu9f1f6tqb.apps.googleusercontent.com",
           "client_type": 1,

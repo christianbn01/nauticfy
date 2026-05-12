@@ -7,6 +7,8 @@ class AuthService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn();
 
+  Stream<User?> get userStream => _auth.authStateChanges();
+
   Future<UserCredential> loginWithEmail(String email, String password) async {
     return await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
