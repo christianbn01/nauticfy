@@ -4,7 +4,6 @@ import '../../../providers/auth_provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/boat_provider.dart';
-import '../../../core/config/theme/app_theme.dart';
 import '../../providers/notification_provider.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -48,53 +47,43 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _showTopSnackBar(BuildContext context, String message, Color color) {
-    // Verificamos antes de usar el context
-    if (!context.mounted) return;
+  // --- UI HELPERS ---
 
+  void _showTopSnackBar(BuildContext context, String message, Color color) {
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-        ),
+        content: Text(message, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
         backgroundColor: color,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: EdgeInsets.only(
-          bottom: MediaQuery.of(context).size.height - 160,
-          right: 20,
-          left: 20,
-        ),
+        margin: EdgeInsets.only(bottom: MediaQuery.of(context).size.height - 160, right: 20, left: 20),
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
+  // --- VALIDACIONES ---
+
   String? _validateOnlyLetters(String? value) {
     if (value == null || value.trim().isEmpty) return 'Campo obligatorio';
-    final nameRegExp = RegExp(r"^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$");
-    if (!nameRegExp.hasMatch(value)) return 'Solo se admiten letras';
+    if (!RegExp(r"^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$").hasMatch(value)) return 'Solo letras';
     return null;
   }
 
   String? _validateOnlyNumbers(String? value) {
     if (value == null || value.trim().isEmpty) return 'Campo obligatorio';
-    final phoneRegExp = RegExp(r"^[0-9]+$");
-    if (!phoneRegExp.hasMatch(value)) return 'Solo se admiten números';
+    if (!RegExp(r"^[0-9]+$").hasMatch(value)) return 'Solo números';
     return null;
   }
+
+  // --- GESTIÓN DE LICENCIA ---
 
   void _showLicenseManager() {
     final authProvider = context.read<AuthProvider>();
     final license = authProvider.user?.nauticalLicense;
-
-    final String status = (license?['document_url'] == null || license?['document_url'] == '')
-        ? 'none'
-        : (license?['status'] ?? 'none');
-
+    final String status = (license?['document_url'] == null || license?['document_url'] == '') ? 'none' : (license?['status'] ?? 'none');
     final reason = license?['rejection_reason'] ?? '';
 
     Color statusColor;
@@ -118,56 +107,55 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             const Text('Gestión de Licencia', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 25),
-            Container(
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.description, color: Color(0xFF0D233D)),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Text(
-                      _selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "No hay archivo",
-                      style: const TextStyle(fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(statusLabel, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 10)),
-                  ),
-                ],
-              ),
-            ),
-            if (status == 'rejected' && reason.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text("Motivo: $reason", style: const TextStyle(color: Colors.red, fontSize: 12)),
-            ],
+            _buildLicenseStatusCard(statusLabel, statusColor, status, reason),
             const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _showLicenseAssetSelector();
-                },
-                icon: const Icon(Icons.upload_file),
-                label: const Text("Cambiar Licencia"),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D233D),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ),
+            _buildChangeLicenseButton(),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLicenseStatusCard(String label, Color color, String status, String reason) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(color: Colors.grey.withValues(alpha:0.1), borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.description, color: Color(0xFF0D233D)),
+              const SizedBox(width: 15),
+              Expanded(child: Text(_selectedAssetLicense?.split('/').last ?? "No hay archivo", style: const TextStyle(fontWeight: FontWeight.w500))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: color.withValues(alpha:0.2), borderRadius: BorderRadius.circular(8)),
+                child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 10)),
+              ),
+            ],
+          ),
+          if (status == 'rejected' && reason.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text("Motivo: $reason", style: const TextStyle(color: Colors.red, fontSize: 12)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChangeLicenseButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: () { Navigator.pop(context); _showLicenseAssetSelector(); },
+        icon: const Icon(Icons.upload_file),
+        label: const Text("Cambiar Licencia"),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF0D233D),
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 15),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
     );
@@ -181,20 +169,11 @@ class _ProfilePageState extends State<ProfilePage> {
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Selecciona tu licencia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 15),
-            ..._availableLicenses.map((path) => ListTile(
-              leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-              title: Text(path.split('/').last),
-              onTap: () {
-                setState(() => _selectedAssetLicense = path);
-                Navigator.pop(context);
-              },
-            )),
-            const SizedBox(height: 20),
-          ],
+          children: _availableLicenses.map((path) => ListTile(
+            leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+            title: Text(path.split('/').last),
+            onTap: () { setState(() => _selectedAssetLicense = path); Navigator.pop(context); },
+          )).toList(),
         ),
       ),
     );
@@ -213,68 +192,9 @@ class _ProfilePageState extends State<ProfilePage> {
           key: _formKey,
           child: Column(
             children: [
-              // Avatar Section
-              Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  CircleAvatar(
-                    radius: 65,
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    backgroundImage: (_selectedAssetImage != null && _selectedAssetImage!.isNotEmpty)
-                        ? AssetImage(_selectedAssetImage!)
-                        : null,
-                    child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty)
-                        ? Icon(Icons.person, size: 65, color: theme.colorScheme.primary)
-                        : null,
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                        builder: (context) => Container(
-                          padding: const EdgeInsets.all(20),
-                          height: 300,
-                          child: GridView.builder(
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 15, mainAxisSpacing: 15),
-                            itemCount: _availableAvatars.length,
-                            itemBuilder: (context, index) => GestureDetector(
-                              onTap: () {
-                                setState(() => _selectedAssetImage = _availableAvatars[index]);
-                                Navigator.pop(context);
-                              },
-                              child: CircleAvatar(backgroundImage: AssetImage(_availableAvatars[index])),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                    child: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: theme.colorScheme.primary,
-                      child: const Icon(Icons.edit, size: 20, color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-
-              if (authProvider.user?.role == 'admin') ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.red, width: 1),
-                  ),
-                  child: const Text('ADMINISTRADOR',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red),
-                  ),
-                ),
-              ],
-
+              _buildAvatarSection(theme),
+              if (authProvider.user?.role == 'admin') _buildAdminBadge(),
               const SizedBox(height: 30),
-
               CustomTextField(controller: _emailController, hintText: 'Email', prefixIcon: Icons.email_outlined, enabled: false),
               const SizedBox(height: 15),
               CustomTextField(controller: _firstNameController, hintText: 'Nombre', prefixIcon: Icons.person_outline, validator: _validateOnlyLetters),
@@ -282,98 +202,182 @@ class _ProfilePageState extends State<ProfilePage> {
               CustomTextField(controller: _lastNameController, hintText: 'Apellidos', prefixIcon: Icons.badge_outlined, validator: _validateOnlyLetters),
               const SizedBox(height: 15),
               CustomTextField(controller: _phoneController, hintText: 'Teléfono', prefixIcon: Icons.phone_android_outlined, keyboardType: TextInputType.phone, validator: _validateOnlyNumbers),
-
               const SizedBox(height: 30),
-              const Divider(),
-              const SizedBox(height: 20),
-              const Align(alignment: Alignment.centerLeft, child: Text("Licencia Náutica", style: TextStyle(fontWeight: FontWeight.bold))),
-              const SizedBox(height: 10),
-
-              ListTile(
-                tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                leading: const Icon(Icons.picture_as_pdf),
-                title: Text(_selectedAssetLicense != null ? _selectedAssetLicense!.split('/').last : "Seleccionar licencia"),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                onTap: _showLicenseManager,
-              ),
-
+              _buildLicenseTile(theme),
               const SizedBox(height: 40),
-
-              authProvider.isLoading
-                  ? const CircularProgressIndicator()
-                  : PrimaryButton(
-                text: 'Guardar Cambios',
-                onPressed: () async {
-                  if (_formKey.currentState!.validate()) {
-                    try {
-                      final auth = context.read<AuthProvider>();
-                      final notificationProv = context.read<NotificationProvider>();
-
-                      final String? oldLicense = auth.user?.nauticalLicense['document_url'];
-
-                      await auth.updateUserData(
-                        firstName: _firstNameController.text.trim(),
-                        lastName: _lastNameController.text.trim(),
-                        phoneNumber: _phoneController.text.trim(),
-                        assetLicensePath: _selectedAssetLicense,
-                        assetImagePath: _selectedAssetImage,
-                      );
-
-                      if (_selectedAssetLicense != null && _selectedAssetLicense != oldLicense) {
-                        debugPrint("Detectado cambio de licencia. Enviando notificación...");
-
-                        final currentUser = auth.user;
-                        if (currentUser != null) {
-                          await notificationProv.sendLicenseNotification(currentUser);
-                          debugPrint("Notificación de licencia creada con éxito.");
-                        } else {
-                          debugPrint("Error: El usuario es nulo tras la actualización.");
-                        }
-                      }
-
-                      if (!context.mounted) return;
-                      _showTopSnackBar(context, 'Perfil actualizado correctamente', AppColors.secondary);
-                      Navigator.pop(context);
-
-                    } catch (e) {
-                      debugPrint("Error en el proceso de guardado/notificación: $e");
-                      if (!context.mounted) return;
-                      _showTopSnackBar(context, 'Error: $e', Colors.red);
-                    }
-                  }
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final auth = context.read<AuthProvider>();
-                    final boats = context.read<BoatProvider>();
-                    await auth.signOut();
-                    boats.clearSensitiveData();
-                    await boats.fetchBoats();
-
-                    if (!context.mounted) return;
-                    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-                  },
-                  icon: const Icon(Icons.logout, color: Colors.red),
-                  label: const Text("Cerrar Sesión", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.red),
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
+              _buildActionButtons(authProvider),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildAvatarSection(ThemeData theme) {
+    return Stack(
+      alignment: Alignment.bottomRight,
+      children: [
+        CircleAvatar(
+          radius: 65,
+          backgroundColor: theme.colorScheme.primaryContainer,
+          backgroundImage: (_selectedAssetImage != null && _selectedAssetImage!.isNotEmpty) ? AssetImage(_selectedAssetImage!) : null,
+          child: (_selectedAssetImage == null || _selectedAssetImage!.isEmpty) ? Icon(Icons.person, size: 65, color: theme.colorScheme.primary) : null,
+        ),
+        GestureDetector(
+          onTap: _showAvatarPicker,
+          child: CircleAvatar(radius: 20, backgroundColor: theme.colorScheme.primary, child: const Icon(Icons.edit, size: 20, color: Colors.white)),
+        ),
+      ],
+    );
+  }
+
+  void _showAvatarPicker() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        height: 250,
+        child: GridView.builder(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 15, mainAxisSpacing: 15),
+          itemCount: _availableAvatars.length,
+          itemBuilder: (context, index) => GestureDetector(
+            onTap: () { setState(() => _selectedAssetImage = _availableAvatars[index]); Navigator.pop(context); },
+            child: CircleAvatar(backgroundImage: AssetImage(_availableAvatars[index])),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAdminBadge() {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(color: Colors.red.withValues(alpha:0.1), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.red)),
+      child: const Text('ADMINISTRADOR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red)),
+    );
+  }
+
+  Widget _buildLicenseTile(ThemeData theme) {
+    return ListTile(
+      tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha:0.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      leading: const Icon(Icons.picture_as_pdf),
+      title: Text(_selectedAssetLicense?.split('/').last ?? "Seleccionar licencia"),
+      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+      onTap: _showLicenseManager,
+    );
+  }
+
+  Widget _buildActionButtons(AuthProvider authProvider) {
+    return Column(
+      children: [
+        authProvider.isLoading
+            ? const CircularProgressIndicator()
+            : PrimaryButton(
+          text: 'Guardar Cambios',
+          onPressed: _handleSaveProfile,
+        ),
+
+        const SizedBox(height: 15),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _handleSignOut,
+            icon: const Icon(Icons.logout, color: Colors.red),
+            label: const Text(
+              "Cerrar Sesión",
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Colors.red),
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+
+  Future<void> _handleSaveProfile() async {
+    if (_formKey.currentState!.validate()) {
+      try {
+        final auth = context.read<AuthProvider>();
+        final notificationProv = context.read<NotificationProvider>();
+
+        final String? oldLicense = auth.user?.nauticalLicense['document_url'];
+
+        await auth.updateUserData(
+          firstName: _firstNameController.text.trim(),
+          lastName: _lastNameController.text.trim(),
+          phoneNumber: _phoneController.text.trim(),
+          assetLicensePath: _selectedAssetLicense,
+          assetImagePath: _selectedAssetImage,
+        );
+
+        if (_selectedAssetLicense != null && _selectedAssetLicense != oldLicense) {
+          final currentUser = auth.user;
+          if (currentUser != null) {
+            await notificationProv.sendLicenseNotification(currentUser);
+          }
+        }
+
+        if (!mounted) return;
+        _showTopSnackBar(context, 'Perfil actualizado correctamente', const Color(0xFF26A69A));
+        Navigator.pop(context);
+      } catch (e) {
+        if (!mounted) return;
+        _showTopSnackBar(context, 'Error al actualizar: $e', Colors.red);
+      }
+    }
+  }
+
+  Future<void> _handleSignOut() async {
+    // 1. Mostramos el diálogo de confirmación y esperamos la respuesta
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          title: const Text('Cerrar Sesión'),
+          content: const Text('¿Estás seguro de que quieres salir de tu cuenta?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Cerrar Sesión',
+                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm == true) {
+      try {
+        final auth = context.read<AuthProvider>();
+        final boats = context.read<BoatProvider>();
+
+        await auth.signOut();
+
+        boats.clearSensitiveData();
+        await boats.fetchBoats();
+
+        if (!mounted) return;
+
+        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+      } catch (e) {
+        if (!mounted) return;
+        _showTopSnackBar(context, 'Error al cerrar sesión: $e', Colors.red);
+      }
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_list_page.dart';
+import 'package:ocean_rent/pages/admin/notifications_page.dart';
 import 'package:ocean_rent/providers/notification_provider.dart';
 import 'package:ocean_rent/providers/review_provider.dart';
 import 'package:provider/provider.dart';
@@ -60,6 +61,7 @@ class MyApp extends StatelessWidget {
         '/details': (context) => const BoatDetailsPage(),
         '/edit': (context) => const AdminBoatEditPage(),
         '/admin_panel' : (context) => const AdminPanelPage(),
+        '/notifications' : (context) => const NotificationsPage(),
       },
     );
   }
@@ -79,26 +81,24 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.user;
-    
+
     if (user?.uid != _lastUid) {
       _lastUid = user?.uid;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
+
         final notificationProvider = context.read<NotificationProvider>();
 
         if (user != null) {
-
-          String collection = user.role == 'admin' ? 'admins' : 'users';
+          final String collection = user.role == 'admin' ? 'admins' : 'users';
           final userRef = FirebaseFirestore.instance.collection(collection).doc(user.uid);
 
           notificationProvider.initialize(userRef);
         } else {
-
           notificationProvider.stopListening();
         }
       });
     }
-
 
     if (user == null) {
       return const InventoryPage();
@@ -107,7 +107,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
     if (user.role == 'admin') {
       return const AdminPanelPage();
     }
-
     return const InventoryPage();
   }
 }

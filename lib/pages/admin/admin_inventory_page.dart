@@ -7,7 +7,6 @@ import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
-import 'notifications_page.dart';
 
 class AdminInventoryPage extends StatefulWidget {
   const AdminInventoryPage({super.key});
@@ -207,113 +206,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF0D233D)),
           ),
-          MenuAnchor(
-            builder: (context, controller, child) {
-              return IconButton(
-                icon: const Icon(Icons.notifications_none,
-                    size: 32, color: Color(0xFF0D233D)),
-                onPressed: () {
-                  if (controller.isOpen) {
-                    controller.close();
-                  } else {
-                    controller.open();
-                  }
-                },
-              );
-            },
-            menuChildren: [
-              const Padding(
-                padding: EdgeInsets.all(12.0),
-                child: Text(
-                  "Notificaciones",
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Color(0xFF0D233D)),
-                ),
-              ),
-              const Divider(height: 1),
-              _buildNotificationItem(
-                title: "Nueva Reserva",
-                subtitle: "Un usuario ha solicitado el Catamarán Sea.",
-                time: "Hace 2 min",
-                isRead: false,
-              ),
-              _buildNotificationItem(
-                title: "Mantenimiento",
-                subtitle: "El Velero 'Libertad' requiere revisión técnica.",
-                time: "Hoy 09:00",
-                isRead: true,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const NotificationsPage()),
-                    );
-                  },
-                  child: Center(
-                    child: Text(
-                      "Gestionar todas",
-                      style: TextStyle(
-                        color: Theme.of(context).primaryColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            ],
-          ),
+          // Intención: Se mantiene un espacio vacío para conservar la simetría del Row
+          const SizedBox(width: 48),
         ],
-      ),
-    );
-  }
-
-  Widget _buildNotificationItem({
-    required String title,
-    required String subtitle,
-    required String time,
-    required bool isRead,
-  }) {
-    return MenuItemButton(
-      onPressed: () {},
-      child: Container(
-        width: 280,
-        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 6, right: 10),
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: isRead ? Colors.transparent : const Color(0xFF26A69A),
-                shape: BoxShape.circle,
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 2),
-                  Text(subtitle,
-                      style:
-                      const TextStyle(fontSize: 12, color: Colors.black54)),
-                  const SizedBox(height: 4),
-                  Text(time,
-                      style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
