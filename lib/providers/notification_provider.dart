@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../models/notification_model.dart'; // Asegúrate de que la ruta es correcta
 import '../models/user_model.dart';
-import '../models/boat_model.dart';
+import '../models/notification_model.dart';
 
 class NotificationProvider extends ChangeNotifier {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   StreamSubscription? _subscription;
+
+  List<QueryDocumentSnapshot> _notificationDocs = [];
+  List<QueryDocumentSnapshot> get notificationDocs => _notificationDocs;
 
   int _unreadCount = 0;
   int get unreadCount => _unreadCount;
@@ -21,73 +23,76 @@ class NotificationProvider extends ChangeNotifier {
         .snapshots()
         .listen((snapshot) {
 
-      _unreadCount = snapshot.docs.where((doc) {
+      final List<QueryDocumentSnapshot> docs = snapshot.docs.where((doc) {
         final data = doc.data();
-        final List<dynamic> readBy = data['readBy'] ?? [];
+        final List<dynamic> deletedBy = data['deletedBy'] ?? [];
 
+        return !deletedBy.any((ref) =>
+        (ref is DocumentReference) ? ref.path == userRef.path : ref == userRef.path);
+      }).toList();
+
+      // Intención: Ordenar por fecha descendente (más recientes primero)
+      docs.sort((a, b) {
+        final dataA = a.data() as Map<String, dynamic>;
+        final dataB = b.data() as Map<String, dynamic>;
+        final dateA = dataA['createdAt'] as Timestamp? ?? Timestamp.now();
+        final dateB = dataB['createdAt'] as Timestamp? ?? Timestamp.now();
+        return dateB.compareTo(dateA);
+      });
+
+      _notificationDocs = docs;
+
+      _unreadCount = docs.where((doc) {
+        final data = doc.data() as Map<String, dynamic>;
+        final List<dynamic> readBy = data['readBy'] ?? [];
         return !readBy.any((ref) =>
         (ref is DocumentReference) ? ref.path == userRef.path : ref == userRef.path);
       }).length;
 
       notifyListeners();
-    }, onError: (error) {
-      debugPrint("Error en el stream de notificaciones: $error");
     });
   }
 
-
-  Future<void> sendBookingNotification(UserModel user, Boat boat) async {
+  Future<void> sendBookingNotification(UserModel user, dynamic boat) async {
     try {
-
-      final adminsSnapshot = await _db.collection('admins').get();
-      final List<DocumentReference> allAdmins = adminsSnapshot.docs
-          .map((doc) => doc.reference)
-          .toList();
-
-      if (allAdmins.isEmpty) return;
-
-
-      final userRef = _db.collection(user.role == 'admin' ? 'admins' : 'users').doc(user.uid);
+      final adminRefs = await _getAdminReferences();
+      final userRef = _db.collection('users').doc(user.uid);
       final boatRef = _db.collection('boats').doc(boat.id);
 
-
-      final notification = BookingNotification(
+      final notification = BookingRequestNotification(
         boatName: boat.name,
-        customerName: '${user.firstName} ${user.lastName}',
+        customerName: user.firstName,
         sender: userRef,
-        adminRefs: allAdmins,
+        adminRefs: adminRefs,
         boatRef: boatRef,
       );
 
-
       await _db.collection('notifications').add(notification.toMap());
-
     } catch (e) {
-      debugPrint("Error al enviar BookingNotification: $e");
-      rethrow;
+      debugPrint("Error reserva: $e");
     }
   }
 
-
   Future<void> sendLicenseNotification(UserModel user) async {
     try {
-      final adminsSnapshot = await _db.collection('admins').get();
-      final List<DocumentReference> allAdmins = adminsSnapshot.docs
-          .map((doc) => doc.reference)
-          .toList();
-
+      final adminRefs = await _getAdminReferences();
       final userRef = _db.collection('users').doc(user.uid);
 
       final notification = LicenseNotification(
         customerName: '${user.firstName} ${user.lastName}',
         sender: userRef,
-        adminRefs: allAdmins,
+        adminRefs: adminRefs,
       );
 
       await _db.collection('notifications').add(notification.toMap());
     } catch (e) {
-      debugPrint("Error al enviar LicenseNotification: $e");
+      debugPrint("Error licencia: $e");
     }
+  }
+
+  Future<List<DocumentReference>> _getAdminReferences() async {
+    final admins = await _db.collection('admins').get();
+    return admins.docs.map((d) => d.reference).toList();
   }
 
   Future<void> markAsRead(String notificationId, DocumentReference userRef) async {
@@ -96,19 +101,24 @@ class NotificationProvider extends ChangeNotifier {
         'readBy': FieldValue.arrayUnion([userRef])
       });
     } catch (e) {
-      debugPrint("Error al marcar como leída: $e");
+      debugPrint("Error markAsRead: $e");
+    }
+  }
+
+  Future<void> deleteNotification(String notificationId, DocumentReference userRef) async {
+    try {
+      await _db.collection('notifications').doc(notificationId).update({
+        'deletedBy': FieldValue.arrayUnion([userRef])
+      });
+    } catch (e) {
+      debugPrint("Error delete: $e");
     }
   }
 
   void stopListening() {
     _subscription?.cancel();
+    _notificationDocs = [];
     _unreadCount = 0;
     notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
   }
 }

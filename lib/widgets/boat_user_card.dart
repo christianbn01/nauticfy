@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/boat_model.dart';
+import '../../../models/boat_model.dart';
 
 class BoatUserCard extends StatefulWidget {
   final Boat boat;
@@ -35,7 +35,7 @@ class _BoatUserCardState extends State<BoatUserCard> {
 
   @override
   Widget build(BuildContext context) {
-    final themeColor = const Color(0xFF0D233D);
+    const themeColor = Color(0xFF0D233D);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -44,7 +44,7 @@ class _BoatUserCardState extends State<BoatUserCard> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -56,7 +56,6 @@ class _BoatUserCardState extends State<BoatUserCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // PARTE SUPERIOR: IMÁGENES Y RATING
             Stack(
               children: [
                 ClipRRect(
@@ -92,7 +91,7 @@ class _BoatUserCardState extends State<BoatUserCard> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.9),
+                      color: Colors.white.withValues(alpha:0.9),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -101,7 +100,7 @@ class _BoatUserCardState extends State<BoatUserCard> {
                         const SizedBox(width: 2),
                         Text(
                           widget.boat.ratingAvg.toString(),
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: themeColor),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: themeColor),
                         ),
                       ],
                     ),
@@ -122,7 +121,7 @@ class _BoatUserCardState extends State<BoatUserCard> {
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: _currentImageIndex == index ? Colors.white : Colors.white.withOpacity(0.5),
+                            color: _currentImageIndex == index ? Colors.white : Colors.white.withValues(alpha:0.5),
                           ),
                         ),
                       ),
@@ -130,7 +129,6 @@ class _BoatUserCardState extends State<BoatUserCard> {
                   ),
               ],
             ),
-            // PARTE INFERIOR: DETALLES, ICONOS Y BOTONES
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -139,18 +137,17 @@ class _BoatUserCardState extends State<BoatUserCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(widget.boat.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: themeColor)),
+                      Text(widget.boat.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: themeColor)),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text("${widget.boat.pricePerDay.toInt()}€", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: themeColor)),
+                          Text("${widget.boat.pricePerDay.toInt()}€", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: themeColor)),
                           const Text("/día", style: TextStyle(color: Colors.grey, fontSize: 10)),
                         ],
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  // Iconos de características (Restaurados)
                   Row(
                     children: [
                       const Icon(Icons.people_outline, size: 16, color: Colors.grey),
@@ -171,7 +168,6 @@ class _BoatUserCardState extends State<BoatUserCard> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  // Botones (Restaurados)
                   Row(
                     children: [
                       Expanded(
@@ -192,7 +188,7 @@ class _BoatUserCardState extends State<BoatUserCard> {
                         child: ElevatedButton(
                           onPressed: widget.boat.isAvailable ? widget.onReserve : null,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: widget.boat.isAvailable ? const Color(0xFF26A69A) : const Color(0xFFEF5350).withOpacity(0.1),
+                            backgroundColor: widget.boat.isAvailable ? const Color(0xFF26A69A) : const Color(0xFFEF5350).withValues(alpha:0.1),
                             foregroundColor: widget.boat.isAvailable ? Colors.white : const Color(0xFFEF5350),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(

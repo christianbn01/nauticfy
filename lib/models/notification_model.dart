@@ -1,12 +1,47 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+extension NotificationVisuals on String {
+
+  IconData get toNotificationIcon {
+    switch (this) {
+      case 'booking':
+        return Icons.directions_boat_filled;
+      case 'status':
+        return Icons.check_circle_outline;
+      case 'license':
+        return Icons.badge;
+      case 'system':
+        return Icons.settings_suggest;
+      default:
+        return Icons.notifications;
+    }
+  }
+
+  Color get toNotificationColor {
+    switch (this) {
+      case 'booking':
+        return const Color(0xFF26A69A);
+      case 'status':
+        return Colors.blueAccent;
+      case 'license':
+        return Colors.orangeAccent;
+      case 'system':
+        return Colors.blueGrey;
+      default:
+        return Colors.blue;
+    }
+  }
+}
 
 abstract class NotificationModel {
   final String title;
   final String body;
-  final String category; // 'booking', 'license', 'system', 'chat'
+  final String category;
   final DocumentReference sender;
   final List<DocumentReference> recipients;
   final List<DocumentReference> readBy;
+  final List<DocumentReference> deletedBy;
   final DocumentReference? relatedDoc;
   final DateTime? createdAt;
 
@@ -17,6 +52,7 @@ abstract class NotificationModel {
     required this.sender,
     required this.recipients,
     this.readBy = const [],
+    this.deletedBy = const [],
     this.relatedDoc,
     this.createdAt,
   });
@@ -29,15 +65,16 @@ abstract class NotificationModel {
       'sender_id': sender,
       'recipients_id': recipients,
       'readBy': readBy,
+      'deletedBy': deletedBy,
       'relatedDoc': relatedDoc,
       'createdAt': createdAt ?? FieldValue.serverTimestamp(),
     };
   }
 }
 
-
-class BookingNotification extends NotificationModel {
-  BookingNotification({
+// Notificación: El usuario envía una reserva al Admin
+class BookingRequestNotification extends NotificationModel {
+  BookingRequestNotification({
     required String boatName,
     required String customerName,
     required super.sender,
@@ -45,14 +82,29 @@ class BookingNotification extends NotificationModel {
     required DocumentReference boatRef,
   }) : super(
     title: 'Nueva Reserva: $boatName',
-    body: '$customerName quiere alquilar este barco.',
+    body: '$customerName ha solicitado este barco.',
     category: 'booking',
     recipients: adminRefs,
     relatedDoc: boatRef,
   );
 }
 
+// Notificación: El admin responde al usuario
+class BookingStatusNotification extends NotificationModel {
+  BookingStatusNotification({
+    required String boatName,
+    required String status,
+    required super.sender,
+    required DocumentReference userRef,
+  }) : super(
+    title: 'Estado de tu reserva',
+    body: 'Tu solicitud para el barco $boatName ha sido $status.',
+    category: 'status',
+    recipients: [userRef],
+  );
+}
 
+// Notificación: El usuario sube una licencia para validar (Va al Admin)
 class LicenseNotification extends NotificationModel {
   LicenseNotification({
     required String customerName,
@@ -60,20 +112,8 @@ class LicenseNotification extends NotificationModel {
     required List<DocumentReference> adminRefs,
   }) : super(
     title: 'Validación de Licencia',
-    body: '$customerName ha subido un nuevo documento.',
+    body: '$customerName ha subido un nuevo documento para revisar.',
     category: 'license',
     recipients: adminRefs,
-  );
-}
-
-class SystemNotification extends NotificationModel {
-  SystemNotification({
-    required super.title,
-    required String message,
-    required super.sender,
-    required super.recipients,
-  }) : super(
-    body: message,
-    category: 'system',
   );
 }

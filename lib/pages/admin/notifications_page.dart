@@ -1,192 +1,177 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/notification_provider.dart';
+// Importante: Importar el modelo para que la extensión .toNotificationIcon sea visible
+import '../../models/notification_model.dart';
+import 'package:intl/intl.dart';
 
-class NotificationsPage extends StatefulWidget {
+class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
 
   @override
-  State<NotificationsPage> createState() => _NotificationsPageState();
-}
-
-class _NotificationsPageState extends State<NotificationsPage> {
-  final ScrollController _scrollController = ScrollController();
-  bool _isFabVisible = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(() {
-      if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
-        if (_isFabVisible) setState(() => _isFabVisible = false);
-      } else if (_scrollController.position.userScrollDirection == ScrollDirection.forward) {
-        if (!_isFabVisible) setState(() => _isFabVisible = true);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _markAsRead(String docId, DocumentReference userRef) async {
-    try {
-      await FirebaseFirestore.instance.collection('notifications').doc(docId).update({
-        'readBy': FieldValue.arrayUnion([userRef])
-      });
-    } catch (e) {
-      debugPrint("Error al marcar como leída: $e");
-    }
-  }
-
-  Future<void> _deleteNotification(String docId) async {
-    try {
-      await FirebaseFirestore.instance.collection('notifications').doc(docId).delete();
-    } catch (e) {
-      debugPrint("Error al eliminar notificación: $e");
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final authProvider = context.read<AuthProvider>();
+    final notificationProv = context.watch<NotificationProvider>();
+    final authProv = context.read<AuthProvider>();
 
-    final String collection = authProvider.user!.role == 'admin' ? 'admins' : 'users';
-    final userRef = FirebaseFirestore.instance.collection(collection).doc(authProvider.user!.uid);
+    final bool isAdmin = authProv.user?.role == 'admin';
+    final userRef = FirebaseFirestore.instance
+        .collection(isAdmin ? 'admins' : 'users')
+        .doc(authProv.user?.uid);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
-        centerTitle: true,
         title: const Text(
-          "Gestión de Alertas",
+          'Notificaciones',
           style: TextStyle(color: Color(0xFF0D233D), fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF0D233D), size: 20),
+        elevation: 0.5,
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        leading: !isAdmin
+            ? IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black, size: 20),
           onPressed: () => Navigator.pop(context),
-        ),
+        )
+            : null,
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('notifications')
-            .where('recipients_id', arrayContains: userRef)
-            .orderBy('createdAt', descending: true)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(child: Text("Error: ${snapshot.error}"));
-          }
+      body: notificationProv.notificationDocs.isEmpty
+          ? const Center(
+        child: Text(
+          'No tienes notificaciones',
+          style: TextStyle(color: Colors.grey, fontSize: 16),
+        ),
+      )
+          : ListView.separated(
+        padding: const EdgeInsets.only(bottom: 100),
+        itemCount: notificationProv.notificationDocs.length,
+        separatorBuilder: (context, index) => const Divider(height: 1, indent: 70),
+        itemBuilder: (context, index) {
+          final doc = notificationProv.notificationDocs[index];
+          final data = doc.data() as Map<String, dynamic>;
 
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          // Intención: Usamos 'category' del modelo. Si no existe, usamos el antiguo 'type' como fallback.
+          final String category = data['category'] ?? data['type'] ?? 'default';
 
-          final docs = snapshot.data?.docs ?? [];
+          final List<dynamic> readBy = data['readBy'] ?? [];
+          final bool isRead = readBy.any((ref) => (ref is DocumentReference)
+              ? ref.path == userRef.path
+              : ref.toString() == userRef.path);
 
-          if (docs.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey),
-                  SizedBox(height: 12),
-                  Text("No hay notificaciones", style: TextStyle(color: Colors.grey, fontSize: 16)),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            itemCount: docs.length,
-            itemBuilder: (context, index) {
-              final doc = docs[index];
-              final data = doc.data() as Map<String, dynamic>;
-              final List<dynamic> readBy = data['readBy'] ?? [];
-
-              final bool isRead = readBy.any((ref) =>
-              (ref is DocumentReference) ? ref.path == userRef.path : ref == userRef.path
-              );
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                elevation: isRead ? 0 : 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                color: isRead ? Colors.white : const Color(0xFFE8F0FE),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF0D233D).withValues(alpha: 0.1),
-                    child: Icon(
-                      isRead ? Icons.notifications_none : Icons.notifications,
-                      color: const Color(0xFF0D233D),
-                    ),
-                  ),
-                  title: Text(
+          return ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            // Llamamos a la nueva función que usa la extensión del modelo
+            leading: _buildNotificationIcon(category, isRead),
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
                     data['title'] ?? 'Notificación',
                     style: TextStyle(
-                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
-                      color: const Color(0xFF0D233D),
+                      fontSize: 15,
+                      fontWeight: isRead ? FontWeight.w500 : FontWeight.w900,
+                      color: isRead ? Colors.black54 : Colors.black,
                     ),
                   ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4.0),
-                    child: Text(
-                      data['body'] ?? '',
-                      style: TextStyle(color: Colors.grey[700]),
-                    ),
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () => _deleteNotification(doc.id),
-                  ),
-                  onTap: () => _markAsRead(doc.id, userRef),
                 ),
-              );
-            },
+                Text(
+                  _formatTimestamp(data['createdAt']),
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                ),
+              ],
+            ),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                data['body'] ?? '',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isRead ? Colors.grey : Colors.black87,
+                  height: 1.3,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 22),
+              onPressed: () => notificationProv.deleteNotification(doc.id, userRef),
+            ),
+            tileColor: isRead ? Colors.transparent : const Color(0xFF26A69A).withValues(alpha:0.05),
+            onTap: () => _handleNotificationTap(context, doc.id, data, userRef),
           );
         },
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: AnimatedSlide(
-        duration: const Duration(milliseconds: 300),
-        offset: _isFabVisible ? Offset.zero : const Offset(0, 2),
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 300),
-          opacity: _isFabVisible ? 1.0 : 0.0,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                width: 55,
-                height: 55,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(Icons.home_filled, color: Color(0xFF0D233D), size: 30),
+      floatingActionButton: isAdmin
+          ? GestureDetector(
+        onTap: () => Navigator.of(context).pushNamedAndRemoveUntil('/admin_panel', (route) => false),
+        child: Container(
+          width: 65,
+          height: 65,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha:0.15),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
-            ),
+            ],
+          ),
+          child: const Icon(
+            Icons.home_filled,
+            color: Color(0xFF0D233D),
+            size: 30,
           ),
         ),
+      )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+    );
+  }
+
+
+  Widget _buildNotificationIcon(String category, bool isRead) {
+    final Color color = isRead ? Colors.grey : category.toNotificationColor;
+
+    return CircleAvatar(
+      radius: 22,
+      backgroundColor: color.withValues(alpha: 0.1),
+      child: Icon(
+          category.toNotificationIcon,
+          color: color,
+          size: 22
       ),
     );
+  }
+
+  String _formatTimestamp(dynamic timestamp) {
+    if (timestamp == null) return '';
+    final DateTime date = (timestamp as Timestamp).toDate();
+    final now = DateTime.now();
+    final difference = now.difference(date);
+
+    if (difference.inMinutes < 60) return '${difference.inMinutes}m';
+    if (difference.inHours < 24) return '${difference.inHours}h';
+    return DateFormat('dd/MM').format(date);
+  }
+
+  void _handleNotificationTap(BuildContext context, String docId, Map<String, dynamic> data, DocumentReference userRef) {
+    context.read<NotificationProvider>().markAsRead(docId, userRef);
+
+    // Adaptado para soportar tanto el flujo antiguo como el nuevo
+    if ((data['category'] == 'license' || data['type'] == 'license_notification') &&
+        data['metadata']?['userId'] != null) {
+      Navigator.pushNamed(
+          context,
+          '/admin/user_details',
+          arguments: data['metadata']['userId']
+      );
+    }
   }
 }
