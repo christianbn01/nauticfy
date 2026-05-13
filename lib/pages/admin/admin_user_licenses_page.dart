@@ -24,6 +24,7 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
   @override
   void initState() {
     super.initState();
+    super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _scrollController.addListener(() {
       if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
@@ -41,7 +42,6 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
     super.dispose();
   }
 
-  // --- LÓGICA DE DATOS ---
 
   Future<void> _updateLicenseStatus(String userId, String status, {String? reason, String? description}) async {
     try {
@@ -68,28 +68,24 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
   void _sendNotificationToUser(String userId, String status, String? reason) {
     final auth = context.read<AuthProvider>();
 
-    // Referencia del usuario destinatario
     final userRef = _firestore.collection('users').doc(userId);
-    // Referencia del admin que envía (tú)
     final adminRef = _firestore.collection('admins').doc(auth.user?.uid);
 
     String message = status == 'accepted'
         ? "Tu licencia náutica ha sido aceptada. ¡Ya puedes reservar!"
         : "Tu licencia ha sido rechazada. Motivo: $reason";
 
-    // GUARDADO EN COLECCIÓN GLOBAL (Para que lo vea el NotificationProvider)
     _firestore.collection('notifications').add({
       'title': status == 'accepted' ? 'Licencia Aprobada' : 'Licencia Rechazada',
       'body': message,
       'category': 'system',
       'sender_id': adminRef,
-      'recipients_id': [userRef], // Importante: Array de referencias
+      'recipients_id': [userRef],
       'readBy': [],
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
-  // --- UI WIDGETS ---
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +112,6 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
   }
 
   Widget _buildLicenseList({required bool isPending}) {
-    // Optimización: Filtramos directamente en el query de Firestore
     return StreamBuilder<QuerySnapshot>(
       stream: _firestore.collection('users')
           .where('nautical_license.status', whereIn: isPending ? ['pending'] : ['accepted', 'rejected'])

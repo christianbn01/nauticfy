@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/boat_provider.dart';
-import '../../../core/config/theme/app_theme.dart';
 import '../../providers/notification_provider.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -121,7 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildLicenseStatusCard(String label, Color color, String status, String reason) {
     return Container(
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: Colors.grey.withValues(alpha:0.1), borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -132,7 +130,7 @@ class _ProfilePageState extends State<ProfilePage> {
               Expanded(child: Text(_selectedAssetLicense?.split('/').last ?? "No hay archivo", style: const TextStyle(fontWeight: FontWeight.w500))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: color.withOpacity(0.2), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: color.withValues(alpha:0.2), borderRadius: BorderRadius.circular(8)),
                 child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 10)),
               ),
             ],
@@ -256,14 +254,14 @@ class _ProfilePageState extends State<ProfilePage> {
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.red)),
+      decoration: BoxDecoration(color: Colors.red.withValues(alpha:0.1), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.red)),
       child: const Text('ADMINISTRADOR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red)),
     );
   }
 
   Widget _buildLicenseTile(ThemeData theme) {
     return ListTile(
-      tileColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha:0.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       leading: const Icon(Icons.picture_as_pdf),
       title: Text(_selectedAssetLicense?.split('/').last ?? "Seleccionar licencia"),
