@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1 y 2: Control de acceso para reservas de barcos
+    match /bookings/{bookingId} {
+      // Para crear o actualizar, miramos los datos entrantes de la petición
+      allow create, update: if request.auth != null && request.auth.uid == request.resource.data.userId;
+
+      // Para leer un documento existente, verificamos primero que el recurso exista y pertenezca al usuario
+      allow get: if request.auth != null && resource != null && 'userId' in resource.data && request.auth.uid == resource.data.userId;
+      allow list: if request.auth != null;
+    }
+
+    // 3 y 4: Gestión del catálogo de barcos
+    match /boats/{boatId} {
+      allow read: if request.auth != null;
+
+      // Evitamos el error de 'undefined' comprobando si la claim existe dentro del token
+      allow write: if request.auth != null && 'admin' in request.auth.token && request.auth.token.admin == true;
+    }
+
+    // 5: Cierre de seguridad por defecto para colecciones no declaradas (como reviews)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
