@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
-// Importante: Importar el modelo para que la extensión .toNotificationIcon sea visible
 import '../../models/notification_model.dart';
 import 'package:intl/intl.dart';
 
@@ -53,7 +52,6 @@ class NotificationsPage extends StatelessWidget {
           final doc = notificationProv.notificationDocs[index];
           final data = doc.data() as Map<String, dynamic>;
 
-          // Intención: Usamos 'category' del modelo. Si no existe, usamos el antiguo 'type' como fallback.
           final String category = data['category'] ?? data['type'] ?? 'default';
 
           final List<dynamic> readBy = data['readBy'] ?? [];
@@ -63,7 +61,6 @@ class NotificationsPage extends StatelessWidget {
 
           return ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            // Llamamos a la nueva función que usa la extensión del modelo
             leading: _buildNotificationIcon(category, isRead),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -102,7 +99,7 @@ class NotificationsPage extends StatelessWidget {
               onPressed: () => notificationProv.deleteNotification(doc.id, userRef),
             ),
             tileColor: isRead ? Colors.transparent : const Color(0xFF26A69A).withValues(alpha:0.05),
-            onTap: () => _handleNotificationTap(context, doc.id, data, userRef),
+            onTap: () => _handleNotificationTap(context, doc.id, data, userRef, isAdmin),
           );
         },
       ),
@@ -135,7 +132,6 @@ class NotificationsPage extends StatelessWidget {
     );
   }
 
-
   Widget _buildNotificationIcon(String category, bool isRead) {
     final Color color = isRead ? Colors.grey : category.toNotificationColor;
 
@@ -161,17 +157,19 @@ class NotificationsPage extends StatelessWidget {
     return DateFormat('dd/MM').format(date);
   }
 
-  void _handleNotificationTap(BuildContext context, String docId, Map<String, dynamic> data, DocumentReference userRef) {
+  void _handleNotificationTap(BuildContext context, String docId, Map<String, dynamic> data, DocumentReference userRef, bool isAdmin) {
     context.read<NotificationProvider>().markAsRead(docId, userRef);
 
-    // Adaptado para soportar tanto el flujo antiguo como el nuevo
-    if ((data['category'] == 'license' || data['type'] == 'license_notification') &&
-        data['metadata']?['userId'] != null) {
-      Navigator.pushNamed(
-          context,
-          '/admin/user_details',
-          arguments: data['metadata']['userId']
-      );
+    if (!isAdmin) return;
+
+    final String category = data['category'] ?? data['type'] ?? '';
+
+    if (category == 'license' || category == 'license_notification') {
+      Navigator.pushNamed(context, '/admin_licenses');
+    } else if (category == 'inventory' || category == 'inventory_notification') {
+      Navigator.pushNamed(context, '/admin_inventory');
+    } else if (category == 'profile' || category == 'profile_notification') {
+      Navigator.pushNamed(context, '/admin_users');
     }
   }
 }
