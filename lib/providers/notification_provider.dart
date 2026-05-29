@@ -17,6 +17,7 @@ class NotificationProvider extends ChangeNotifier {
   void initialize(DocumentReference userRef) {
     _subscription?.cancel();
 
+    // Escucha notificaciones donde el usuario actual es destinatario
     _subscription = _db
         .collection('notifications')
         .where('recipients_id', arrayContains: userRef)
@@ -53,6 +54,7 @@ class NotificationProvider extends ChangeNotifier {
     });
   }
 
+  /// Envía una notificación de reserva existente (Legacy/Compatibilidad)
   Future<void> sendBookingNotification(UserModel user, dynamic boat) async {
     try {
       final adminRefs = await _getAdminReferences();
@@ -69,12 +71,54 @@ class NotificationProvider extends ChangeNotifier {
 
       await _db.collection('notifications').add(notification.toMap());
     } catch (e) {
-      debugPrint("Error reserva: $e");
+      debugPrint("Error reserva legacy: $e");
+    }
+  }
+
+  /// Busca admins en la colección 'admins'
+  Future<void> sendNewBookingNotificationToAdmins({
+    required String userId,       // ID del cliente que reservó
+    required String userName,     // Nombre completo del cliente
+    required String boatId,       // ID del barco
+    required String boatName,     // Nombre del barco
+    required DateTime pickupDate,
+    required DateTime returnDate,
+  }) async {
+    try {
+      // 1. Buscar todas las referencias de la colección 'admins'
+      final adminRefs = await _getAdminReferences();
+
+      if (adminRefs.isEmpty) {
+        debugPrint("No hay administradores registrados en la colección 'admins'.");
+        return;
+      }
+
+      // 2. Preparar referencias
+      final userRef = _db.collection('users').doc(userId);
+      final boatRef = _db.collection('boats').doc(boatId);
+
+      // 3. Crear la instancia de la notificación usando tu modelo
+      final notification = BookingRequestNotification(
+        boatName: boatName,
+        customerName: userName,
+        sender: userRef,
+        adminRefs: adminRefs,
+        boatRef: boatRef,
+      );
+
+      // 4. Guardar en Firestore
+      await _db.collection('notifications').add(notification.toMap());
+
+      debugPrint("Notificación de reserva enviada a ${adminRefs.length} admin(s).");
+
+    } catch (e) {
+      debugPrint("Error al enviar notificación de reserva nueva: $e");
     }
   }
 
   Future<void> sendLicenseNotification(UserModel user) async {
     try {
+      // Usamos la colección 'admins' para consistencia
       final adminRefs = await _getAdminReferences();
       final userRef = _db.collection('users').doc(user.uid);
 
@@ -89,10 +133,15 @@ class NotificationProvider extends ChangeNotifier {
       debugPrint("Error licencia: $e");
     }
   }
-
+  
   Future<List<DocumentReference>> _getAdminReferences() async {
-    final admins = await _db.collection('admins').get();
-    return admins.docs.map((d) => d.reference).toList();
+    try {
+      final adminsSnapshot = await _db.collection('admins').get();
+      return adminsSnapshot.docs.map((d) => d.reference).toList();
+    } catch (e) {
+      debugPrint("Error obteniendo refs de admins: $e");
+      return [];
+    }
   }
 
   Future<void> markAsRead(String notificationId, DocumentReference userRef) async {

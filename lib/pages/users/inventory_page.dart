@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
-import '../../providers/notification_provider.dart';
 import '../../widgets/boat_user_card.dart';
 import '../../widgets/notification_icon_button.dart';
-
+import 'booking_page.dart';
 
 class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key});
@@ -18,7 +17,7 @@ class _InventoryPageState extends State<InventoryPage> {
   @override
   void initState() {
     super.initState();
-    // Intención: Cargar la lista de barcos al inicializar la vista
+    // Cargar barcos al inicio
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<BoatProvider>().fetchBoats();
@@ -65,7 +64,6 @@ class _InventoryPageState extends State<InventoryPage> {
     final boatProvider = context.watch<BoatProvider>();
     final filteredBoats = boatProvider.filteredBoats;
     final authProv = context.read<AuthProvider>();
-    final notificationProv = context.read<NotificationProvider>();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -111,8 +109,13 @@ class _InventoryPageState extends State<InventoryPage> {
                       }
 
                       try {
-                        await notificationProv.sendBookingNotification(user, boat);
-                        if (context.mounted) {
+                        final result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => BookingPage(boat: boat)),
+                        );
+
+                        // Si volvimos con un resultado exitoso (opcional, depende de cómo implementes el pop en BookingPage)
+                        if (result == true && mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text("Solicitud enviada para ${boat.name}"),
@@ -121,9 +124,9 @@ class _InventoryPageState extends State<InventoryPage> {
                           );
                         }
                       } catch (e) {
-                        if (context.mounted) {
+                        if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Error al procesar la reserva")),
+                            const SnackBar(content: Text("Error al abrir la reserva")),
                           );
                         }
                       }
