@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Booking {
   final String id;
-  final DocumentReference boatId; // Cambiado a Reference
-  final DocumentReference userId; // Cambiado a Reference
+  final DocumentReference boatId;
+  final DocumentReference userId;
   final DateTime pickupDate;
   final DateTime returnDate;
   final bool catering;
@@ -17,8 +17,8 @@ class Booking {
 
   Booking({
     required this.id,
-    required this.boatId, // Cambiado
-    required this.userId, // Cambiado
+    required this.boatId,
+    required this.userId,
     required this.pickupDate,
     required this.returnDate,
     this.catering = false,
@@ -32,12 +32,15 @@ class Booking {
   });
 
   factory Booking.fromFirestore(Map<String, dynamic> data, String id) {
+    final pickupDate = (data['pickupDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final returnDate = (data['returnDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+
     return Booking(
       id: id,
-      boatId: data['boatId'], // Ya es DocumentReference
-      userId: data['userId'], // Ya es DocumentReference
-      pickupDate: (data['pickupDate'] as Timestamp).toDate(),
-      returnDate: (data['returnDate'] as Timestamp).toDate(),
+      boatId: data['boatId'],
+      userId: data['userId'],
+      pickupDate: pickupDate,
+      returnDate: returnDate,
       catering: data['catering'] == true,
       captain: data['captain'] == true,
       totalPrice: (data['totalPrice'] as num?)?.toDouble() ?? 0.0,
@@ -50,8 +53,8 @@ class Booking {
   }
 
   Map<String, dynamic> toFirestore() => {
-    'boatId': boatId, // Guarda la referencia
-    'userId': userId, // Guarda la referencia
+    'boatId': boatId,
+    'userId': userId,
     'pickupDate': Timestamp.fromDate(pickupDate.toUtc()),
     'returnDate': Timestamp.fromDate(returnDate.toUtc()),
     'catering': catering,

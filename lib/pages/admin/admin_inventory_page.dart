@@ -48,7 +48,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
   List<Booking> _getBookingsForDay(DateTime day, BoatProvider provider) {
     final start = DateTime(day.year, day.month, day.day);
     final end = start.add(const Duration(days: 1));
-    // Obtenemos todas las reservas válidas del día
     return provider.bookings.where((b) =>
     b.status != 'rejected' &&
         b.pickupDate.isBefore(end) &&
@@ -85,6 +84,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           _buildGlobalCalendar(boatProvider),
 
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Align(alignment: Alignment.centerLeft, child: Text("Gestión de Flota", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blueGrey, fontSize: 12, letterSpacing: 1.1)))),
+
           Expanded(
             child: boatProvider.isLoading ? const Center(child: CircularProgressIndicator()) : ListView.builder(
               controller: _scrollController, itemCount: boatProvider.filteredBoats.length, padding: const EdgeInsets.only(top: 0, bottom: 100),
@@ -145,17 +145,13 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         headerStyle: const HeaderStyle(formatButtonVisible: true, titleCentered: true, titleTextStyle: TextStyle(fontWeight: FontWeight.bold), formatButtonDecoration: BoxDecoration(color: Color(0xFF0D233D), borderRadius: BorderRadius.all(Radius.circular(12.0))), formatButtonTextStyle: TextStyle(color: Colors.white, fontSize: 12)),
 
         calendarBuilders: CalendarBuilders(
-          // ✅ MARKER BUILDER CORREGIDO: SOLO MUESTRA NUMERO SI HAY PENDIENTES
           markerBuilder: (context, date, events) {
             final bookings = _getBookingsForDay(date, provider);
 
-            // Filtramos solo las pendientes
             final pendingBookings = bookings.where((b) => b.status == 'pending').toList();
 
-            // Si NO hay pendientes, no mostramos NADA (ni número ni punto)
             if (pendingBookings.isEmpty) return null;
 
-            // Si hay pendientes, mostramos el número
             return Positioned(
               right: 1,
               bottom: 1,
@@ -192,19 +188,18 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
 
             BoxDecoration? decoration;
 
-            // Lógica visual de los días (Bordes y Colores)
             if (hasConfirmed && hasPending) {
               decoration = BoxDecoration(
                 color: bgColor,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.orange, width: 3.0), // Borde Naranja si hay mezcla
+                border: Border.all(color: Colors.orange, width: 3.0),
               );
             } else if (hasConfirmed) {
               if (!isSelected && !isToday) {
                 decoration = BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFEB4E3D), width: 2.0), // Borde Rojo si solo confirmadas
+                  border: Border.all(color: const Color(0xFFEB4E3D), width: 2.0),
                 );
               }
             } else if (hasPending) {
@@ -212,14 +207,18 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 decoration = BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.orange, width: 2.0), // Borde Naranja si solo pendientes
+                  border: Border.all(color: Colors.orange, width: 2.0),
                 );
               }
             }
 
             if (decoration == null) {
-              if (isSelected) decoration = const BoxDecoration(color: Color(0xFF0D233D), shape: BoxShape.circle);
-              else if (isToday) decoration = const BoxDecoration(color: Color(0xFF36A98C), shape: BoxShape.circle);
+              if (isSelected) {
+                decoration = const BoxDecoration(color: Color(0xFF0D233D), shape: BoxShape.circle);
+              } else if (isToday) {
+                decoration = const BoxDecoration(
+                    color: Color(0xFF36A98C), shape: BoxShape.circle);
+              }
             }
 
             return Container(

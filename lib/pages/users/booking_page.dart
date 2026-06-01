@@ -49,7 +49,6 @@ class _BookingPageState extends State<BookingPage> {
     super.initState();
     Intl.defaultLocale = 'es_ES';
 
-    // ✅ RECARGA DATOS FRESCOS AL ENTRAR PARA VER BLOQUEOS REALES
     context.read<BoatProvider>().fetchBoats().then((_) {
       _calculatePrice();
     });
@@ -153,6 +152,89 @@ class _BookingPageState extends State<BookingPage> {
         );
       },
     );
+  }
+
+  Future<void> _validateLicenseAndSubmit() async {
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.user == null) {
+      _showError("Debes iniciar sesión.");
+      return;
+    }
+
+    final userDoc = await FirebaseFirestore.instance.collection('users').doc(authProvider.user!.uid).get();
+    if (!userDoc.exists) {
+      _showError("Datos de usuario no encontrados.");
+      return;
+    }
+
+    final userData = userDoc.data() as Map<String, dynamic>;
+    final licenseData = userData['nautical_license'] as Map<String, dynamic>?;
+
+    if (licenseData == null || licenseData['status'] != 'accepted') {
+      if (!_captain) {
+        final continueWithoutCaptain = await _showLicenseWarningDialog(context, requireCaptain: true);
+        if (!continueWithoutCaptain) return;
+      }
+      await _submitBooking();
+      return;
+    }
+
+    final userLicenseType = licenseData['license_type'] as String?;
+    final requiredLicense = widget.boat.requiredLicense;
+
+    final licenseHierarchy = {
+      'sin licencia': 0,
+      'patrón': 1,
+      'patrón yate': 2,
+      'capitán yate': 3,
+      'patrón embarcación de recreo': 1,
+      'capitán embarcación de recreo': 2,
+    };
+
+    final userLevel = licenseHierarchy[userLicenseType?.toLowerCase()] ?? 0;
+    final requiredLevel = licenseHierarchy[requiredLicense.toLowerCase()] ?? 0;
+
+    if (userLevel < requiredLevel) {
+      if (!_captain) {
+        final continueWithCaptain = await _showLicenseWarningDialog(context, requireCaptain: false);
+        if (!continueWithCaptain) return;
+      }
+    }
+
+    await _submitBooking();
+  }
+
+  Future<bool> _showLicenseWarningDialog(BuildContext context, {required bool requireCaptain}) {
+    return showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text("Advertencia de Licencia"),
+          content: Text(
+            requireCaptain
+                ? "No tienes una licencia náutica válida. Debes contratar un capitán."
+                : "Tu licencia no cubre este tipo de embarcación (${widget.boat.requiredLicense}). ¿Contratar un capitán?",
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text("Cancelar"),
+            ),
+            TextButton(
+              onPressed: () {
+                if (requireCaptain) {
+                  setState(() {
+                    _captain = true;
+                  });
+                }
+                Navigator.of(context).pop(true);
+              },
+              child: Text(requireCaptain ? "Aceptar y Contratar Capitán" : "Sí, Contratar Capitán"),
+            ),
+          ],
+        );
+      },
+    ).then((value) => value ?? false);
   }
 
   Future<void> _submitBooking() async {
@@ -665,7 +747,7 @@ class _BookingPageState extends State<BookingPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: PrimaryButton(
                   text: _isLoading ? "Procesando..." : "Confirmar reserva",
-                  onPressed: _isLoading ? () {} : () => _submitBooking(),
+                  onPressed: _isLoading ? () {} : () => _validateLicenseAndSubmit(),
                 ),
               ),
               const SizedBox(height: 20),

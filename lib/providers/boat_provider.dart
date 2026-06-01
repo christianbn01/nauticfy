@@ -27,21 +27,19 @@ class BoatProvider extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
 
-    // Cargar Barcos
     _firestore.collection('boats').get().then((snapshot) {
       boats = snapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
       isLoading = false;
       notifyListeners();
     });
 
-    // ✅ ESCUCHAR RESERVAS EN TIEMPO REAL
     _bookingsSubscription = _firestore.collection('bookings')
         .snapshots()
         .listen((snapshot) {
       _bookings = snapshot.docs.map((doc) {
         return Booking.fromFirestore(doc.data(), doc.id);
       }).toList();
-      notifyListeners(); // Actualiza UI al instante
+      notifyListeners();
     }, onError: (e) {
       debugPrint("Error en stream de reservas: $e");
     });
@@ -89,9 +87,9 @@ class BoatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Map<String, DateTime>> getBlockedRangesForBoat(String boatId) {
+  List<Map<String, DateTime>> getBlockedRangesForBoat(DocumentReference boatRef) {
     return _bookings
-        .where((b) => b.boatId.id == boatId && (b.status == 'confirmed' || b.status == 'pending'))
+        .where((b) => b.boatId == boatRef && (b.status == 'confirmed' || b.status == 'pending'))
         .map((b) => {
       'start': b.pickupDate,
       'end': b.returnDate.add(const Duration(hours: horasLimpieza))
@@ -99,14 +97,13 @@ class BoatProvider extends ChangeNotifier {
         .toList();
   }
 
-  bool isBoatAvailable(String boatId, DateTime start, DateTime end) {
-    for (var range in getBlockedRangesForBoat(boatId)) {
+  bool isBoatAvailable(DocumentReference boatRef, DateTime start, DateTime end) {
+    for (var range in getBlockedRangesForBoat(boatRef)) {
       if (start.isBefore(range['end']!) && end.isAfter(range['start']!)) return false;
     }
     return true;
   }
 
-  // ✅ TRANSACCIÓN CON REFERENCIAS
   Future<void> createBooking({
     required DocumentReference boatId,
     required DocumentReference userId,
@@ -120,7 +117,6 @@ class BoatProvider extends ChangeNotifier {
     required double extrasCost,
   }) async {
 
-    // Comprobación previa (fuera de la transacción)
     final bookingsSnapshot = await _firestore.collection('bookings')
         .where('boatId', isEqualTo: boatId)
         .where('status', whereIn: ['confirmed', 'pending'])
@@ -139,7 +135,6 @@ class BoatProvider extends ChangeNotifier {
       }
     }
 
-    // Escritura en transacción
     try {
       await _firestore.runTransaction((transaction) async {
         final newBookingRef = _firestore.collection('bookings').doc();
