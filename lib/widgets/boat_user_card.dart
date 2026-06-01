@@ -137,7 +137,14 @@ class _BoatUserCardState extends State<BoatUserCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(widget.boat.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: themeColor)),
+                      Expanded(
+                        child: Text(
+                          widget.boat.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: themeColor),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -156,7 +163,14 @@ class _BoatUserCardState extends State<BoatUserCard> {
                       const SizedBox(width: 12),
                       const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
                       const SizedBox(width: 4),
-                      Text("Licencia: ${widget.boat.requiredLicense}", style: TextStyle(color: Colors.grey[700], fontSize: 13)),
+                      Expanded(
+                        child: Text(
+                          "Licencia: ${widget.boat.requiredLicense}",
+                          style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -164,7 +178,14 @@ class _BoatUserCardState extends State<BoatUserCard> {
                     children: [
                       const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
                       const SizedBox(width: 4),
-                      Text(widget.boat.portName, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                      Expanded(
+                        child: Text(
+                          widget.boat.portName,
+                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 18),

@@ -6,7 +6,6 @@ import '../../providers/notification_provider.dart';
 import '../../widgets/boat_user_card.dart';
 import '../../widgets/notification_icon_button.dart';
 
-
 class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key});
 
@@ -18,7 +17,6 @@ class _InventoryPageState extends State<InventoryPage> {
   @override
   void initState() {
     super.initState();
-    // Intención: Cargar la lista de barcos al inicializar la vista
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<BoatProvider>().fetchBoats();
@@ -218,6 +216,7 @@ class _InventoryPageState extends State<InventoryPage> {
       {"name": "Yate", "icon": Icons.directions_boat_filled},
       {"name": "Velero", "icon": Icons.sailing},
       {"name": "Catamarán", "icon": Icons.sailing_outlined},
+      {"name": "Moto de agua", "icon": Icons.motorcycle_outlined},
     ];
 
     return Container(
@@ -247,12 +246,17 @@ class _InventoryPageState extends State<InventoryPage> {
                     cat["icon"] as IconData,
                     color: isSelected ? const Color(0xFF26A69A) : Colors.black45,
                   ),
+                  const SizedBox(height: 4),
                   Text(
                     cat["name"] as String,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       color: isSelected ? Colors.white : Colors.black87,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                     ),
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ],
               ),
