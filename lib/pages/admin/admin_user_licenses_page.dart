@@ -21,9 +21,16 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
   final Color customBlue = const Color(0xFF0A2342);
   bool _isFabVisible = true;
 
+  final List<String> _licenseTypes = [
+    'Licencia de Navegación (Antiguo Titulín)',
+    'PNB (Patrón de Navegación Básica)',
+    'PER (Patrón de Embarcaciones de Recreo)',
+    'Patrón de Yate',
+    'Capitán de Yate'
+  ];
+
   @override
   void initState() {
-    super.initState();
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _scrollController.addListener(() {
@@ -42,14 +49,21 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
     super.dispose();
   }
 
-
-  Future<void> _updateLicenseStatus(String userId, String status, {String? reason, String? description}) async {
+  Future<void> _updateLicenseStatus(String userId, String status, {String? reason, String? description, String? licenseType}) async {
     try {
-      await _firestore.collection('users').doc(userId).update({
+      final Map<String, dynamic> updates = {
         'nautical_license.status': status,
         'nautical_license.rejection_reason': status == 'pending' ? FieldValue.delete() : reason,
         'nautical_license.rejection_description': status == 'pending' ? FieldValue.delete() : description,
-      });
+      };
+
+      if (status == 'accepted' && licenseType != null) {
+        updates['nautical_license.type'] = licenseType;
+      } else if (status == 'pending') {
+        updates['nautical_license.type'] = FieldValue.delete();
+      }
+
+      await _firestore.collection('users').doc(userId).update(updates);
 
       if (status != 'pending') {
         _sendNotificationToUser(userId, status, reason);
@@ -76,7 +90,7 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
         : "Tu licencia ha sido rechazada. Motivo: $reason";
 
     _firestore.collection('notifications').add({
-      'title': status == 'accepted' ? 'Licencia Aprobada' : 'Licencia Rechazada',
+      'title': status == 'accepted' ? 'Licencia Aprobada' : 'Licencia Caldera',
       'body': message,
       'category': 'system',
       'sender_id': adminRef,
@@ -85,7 +99,6 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +169,6 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
               backgroundImage: _getUserImage(imageUrl),
               child: (imageUrl == null || imageUrl.isEmpty) ? const Icon(Icons.person) : null,
             ),
-            // Nota: Uso 'firstName'/'lastName' porque es como lo tienes en ProfilePage
             title: Text("${userData['firstName'] ?? ''} ${userData['lastName'] ?? ''}"),
             subtitle: Text(userData['email'] ?? ''),
             trailing: _buildStatusBadge(status),
@@ -204,7 +216,7 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
                 ),
                 child: PrimaryButton(
                   text: "Aceptar",
-                  onPressed: () => _updateLicenseStatus(userId, 'accepted'),
+                  onPressed: () => _showAcceptClassificationDialog(userId),
                 ),
               ),
             ),
@@ -229,6 +241,14 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (status == 'accepted' && license['type'] != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  "Clasificación: ${license['type']}",
+                  style: TextStyle(fontSize: 12, color: customBlue, fontWeight: FontWeight.bold),
+                ),
+              ),
             if (status == 'rejected')
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -251,7 +271,6 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
       );
     }
   }
-
 
   Widget _buildHomeFab() {
     return AnimatedSlide(
@@ -300,6 +319,44 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
     }));
   }
 
+  void _showAcceptClassificationDialog(String userId) {
+    String? selectedType;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text("Clasificar Licencia"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text("Selecciona el tipo de rango que aplica para esta licencia:"),
+              const SizedBox(height: 15),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                items: _licenseTypes
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e, style: const TextStyle(fontSize: 13)))).toList(),
+                onChanged: (val) => setDialogState(() => selectedType = val),
+                hint: const Text("Selecciona un tipo"),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancelar")),
+            ElevatedButton(
+              onPressed: selectedType == null ? null : () {
+                _updateLicenseStatus(userId, 'accepted', licenseType: selectedType);
+                Navigator.pop(context);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+              child: const Text("Confirmar y Aceptar"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _showRejectDialog(String userId) {
     String? selectedReason;
