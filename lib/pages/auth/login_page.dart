@@ -19,6 +19,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  String? _errorMessage;
 
   void _handleNavigation(BuildContext context, AuthProvider authProvider) {
     final user = authProvider.user;
@@ -97,12 +98,47 @@ class _LoginPageState extends State<LoginPage> {
               obscureText: true,
               prefixIcon: Icons.lock_outline,
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: colorScheme.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colorScheme.error.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: colorScheme.error, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: colorScheme.error,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 30),
             authProvider.isLoading
                 ? CircularProgressIndicator(color: colorScheme.primary)
                 : PrimaryButton(
               text: 'Iniciar Sesión',
               onPressed: () async {
+                setState(() => _errorMessage = null);
+
+                if (_passwordController.text.trim().isEmpty) {
+                  setState(() => _errorMessage = 'La contraseña es incorrecta');
+                  return;
+                }
+
                 try {
                   await authProvider.signIn(
                       _emailController.text.trim(),
@@ -112,13 +148,7 @@ class _LoginPageState extends State<LoginPage> {
                     _handleNavigation(context, authProvider);
                   }
                 } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text('Error: $e'),
-                          backgroundColor: colorScheme.error),
-                    );
-                  }
+                  setState(() => _errorMessage = 'La contraseña es incorrecta');
                 }
               },
             ),
@@ -144,6 +174,7 @@ class _LoginPageState extends State<LoginPage> {
               onTap: authProvider.isLoading
                   ? null
                   : () async {
+                setState(() => _errorMessage = null);
                 try {
                   await authProvider.signInWithGoogle();
                   if (context.mounted && authProvider.user != null) {
