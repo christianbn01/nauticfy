@@ -206,7 +206,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF0D233D)),
           ),
-          // Intención: Se mantiene un espacio vacío para conservar la simetría del Row
           const SizedBox(width: 48),
         ],
       ),
@@ -363,6 +362,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       ),
     );
   }
+
   Widget _buildCategoryFilters(BoatProvider provider) {
     final categories = [
       {"name": "Todos", "icon": Icons.apps},
@@ -370,6 +370,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
       {"name": "Yate", "icon": Icons.directions_boat_filled},
       {"name": "Velero", "icon": Icons.sailing},
       {"name": "Catamarán", "icon": Icons.sailing_outlined},
+      {"name": "Moto de agua", "icon": Icons.motorcycle_outlined},
     ];
 
     return Container(
@@ -415,6 +416,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       color: isSelected ? Colors.white : Colors.black87,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                     ),
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ],
               ),
