@@ -54,7 +54,7 @@ class _BoatAdminCardState extends State<BoatAdminCard> {
           ),
         ],
       ),
-      child: InkWell( // <--- Envolvemos todo en InkWell
+      child: InkWell(
         onTap: widget.onTap,
         borderRadius: BorderRadius.circular(20),
         child: Column(
@@ -93,7 +93,6 @@ class _BoatAdminCardState extends State<BoatAdminCard> {
                         : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
                   ),
                 ),
-                // Rating Badge
                 Positioned(
                   top: 12,
                   right: 12,
@@ -144,7 +143,6 @@ class _BoatAdminCardState extends State<BoatAdminCard> {
                   ),
               ],
             ),
-
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -195,9 +193,13 @@ class _BoatAdminCardState extends State<BoatAdminCard> {
                       const SizedBox(width: 12),
                       const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
                       const SizedBox(width: 4),
-                      Text(
-                        "Licencia: ${widget.boat.requiredLicense}",
-                        style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                      Expanded(
+                        child: Text(
+                          "Licencia: ${widget.boat.requiredLicense}",
+                          style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       ),
                     ],
                   ),
@@ -205,27 +207,30 @@ class _BoatAdminCardState extends State<BoatAdminCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-                          const SizedBox(width: 4),
-                          Text(
-                            widget.boat.portName,
-                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                          ),
-                        ],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                widget.boat.portName,
+                                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      // Usamos un GestureDetector aquí para que el click de borrar
-                      // sea independiente del click de la tarjeta
+                      const SizedBox(width: 8),
                       GestureDetector(
                         onTap: widget.onDelete,
                         child: const Icon(Icons.delete_outline, color: deleteRed, size: 22),
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 18),
-
                   Row(
                     children: [
                       Expanded(
@@ -247,7 +252,6 @@ class _BoatAdminCardState extends State<BoatAdminCard> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,

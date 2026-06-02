@@ -34,6 +34,15 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     'assets/images/boats/yate.jpg',
     'assets/images/boats/yate2.jpg',
     'assets/images/boats/lancha.jpg',
+    'assets/images/boats/motodeagua.jpg',
+  ];
+
+  final List<String> _licenseOptions = [
+    'Titulín',
+    'PNB',
+    'PER',
+    'Patrón de Yate',
+    'Capitán de Yate'
   ];
 
   List<String> selectedAssets = [];
@@ -86,9 +95,10 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     }
 
     final boatProvider = context.read<BoatProvider>();
+    final String documentId = idController.text.trim().toUpperCase();
 
     final boatData = Boat(
-      id: idController.text.trim().toUpperCase(),
+      id: documentId,
       name: nameController.text.trim(),
       category: categoryController.text.trim(),
       pricePerDay: double.tryParse(priceController.text) ?? 0,
@@ -106,12 +116,12 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
       if (editingBoat == null) {
         await FirebaseFirestore.instance
             .collection('boats')
-            .doc(boatData.id)
+            .doc(documentId)
             .set(boatData.toMap());
       } else {
         await FirebaseFirestore.instance
             .collection('boats')
-            .doc(boatData.id)
+            .doc(documentId)
             .update(boatData.toMap());
       }
 
@@ -151,7 +161,12 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     final categoryProvider = context.watch<CategoryProvider>();
     final boatProvider = context.watch<BoatProvider>();
     final theme = Theme.of(context);
-    final matriculaRegex = RegExp(r'^[1-9]ª-[A-Z]{2}-[0-9]+-[0-9]+-[0-9]{2}$');
+
+    final boatRegex = RegExp(r'^[1-9]ª?-[A-Z]{2}-[0-9]+-[0-9]+-[0-9]{2}$');
+    final jetSkiRegex = RegExp(r'^[1-9]ª?-[A-Z]{2}-[0-9]+-[0-9]{2}$');
+
+    final bool isJetSki = categoryController.text.toLowerCase().contains('moto') ||
+        categoryController.text.toLowerCase().contains('ski');
 
     return Scaffold(
       appBar: AppBar(
@@ -168,12 +183,15 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
               CustomTextField(
                 controller: idController,
                 labelText: 'Matrícula',
-                hintText: 'Ej: 6ª-BA-2-123-24',
+                hintText: isJetSki ? 'Ej: 6ª-BA-123-24' : 'Ej: 6ª-BA-2-123-24 o 6ª-BA-123-24',
                 enabled: editingBoat == null,
                 prefixIcon: Icons.badge,
                 validator: (v) {
                   if (v == null || v.isEmpty) return 'Obligatorio';
-                  if (!matriculaRegex.hasMatch(v.toUpperCase())) return 'Formato inválido';
+                  final upperValue = v.trim().toUpperCase();
+                  if (!boatRegex.hasMatch(upperValue) && !jetSkiRegex.hasMatch(upperValue)) {
+                    return 'Formato inválido';
+                  }
                   return null;
                 },
               ),
@@ -244,7 +262,11 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                             child: Text(cat.name, style: const TextStyle(fontSize: 14))
                         );
                       }).toList(),
-                      onChanged: (val) => setState(() => categoryController.text = val!),
+                      onChanged: (val) {
+                        setState(() {
+                          categoryController.text = val!;
+                        });
+                      },
                       validator: (v) => v == null ? 'Requerido' : null,
                     ),
                   ),
@@ -266,12 +288,39 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: CustomTextField(
-                      controller: licenseController,
-                      labelText: 'Licencia',
-                      hintText: 'PNB, PER...',
-                      prefixIcon: Icons.assignment_ind,
-                      validator: (v) => v!.isEmpty ? 'Requerido' : null,
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      alignment: Alignment.centerLeft,
+                      initialValue: _licenseOptions.contains(licenseController.text) ? licenseController.text : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Licencia Requerida',
+                        prefixIcon: Icon(Icons.assignment_ind, size: 20),
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        isDense: true,
+                      ),
+                      selectedItemBuilder: (BuildContext context) {
+                        return _licenseOptions.map<Widget>((lic) {
+                          return Text(
+                            lic,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: const TextStyle(fontSize: 12),
+                          );
+                        }).toList();
+                      },
+                      items: _licenseOptions.map((lic) {
+                        return DropdownMenuItem(
+                          value: lic,
+                          child: Text(lic, style: const TextStyle(fontSize: 13)),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setState(() {
+                          licenseController.text = val!;
+                        });
+                      },
+                      validator: (v) => v == null ? 'Requerido' : null,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -309,7 +358,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
 
   Widget _buildAssetsGallery(ThemeData theme) {
     return SizedBox(
-      // Reducimos la altura total del contenedor para que se ajuste al contenido
       height: 100,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
@@ -326,10 +374,9 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
               });
             },
             child: Container(
-              margin: const EdgeInsets.only(right: 12, bottom: 2), // Un poco de margen inferior para sombra
+              margin: const EdgeInsets.only(right: 12, bottom: 2),
               width: 90,
-              // Eliminado el height fijo aquí para dejar que el layout mande
-              alignment: Alignment.center, // Centramos la imagen por si acaso
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
