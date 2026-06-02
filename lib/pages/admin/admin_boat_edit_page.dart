@@ -7,6 +7,37 @@ import '../../widgets/primary_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../providers/category_provider.dart';
 
+// --- ESTRUCTURA DE UBICACIÓN PREDEFINIDA ---
+class PortLocation {
+  final String name;
+  final double latitude;
+  final double longitude;
+
+  const PortLocation({
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+          other is PortLocation && runtimeType == other.runtimeType && name == other.name;
+
+  @override
+  int get hashCode => name.hashCode;
+}
+
+// Lista base de puertos disponibles (puedes ampliarla cuando quieras)
+final List<PortLocation> availablePorts = [
+  const PortLocation(name: "Puerto Banús (Marbella)", latitude: 36.488, longitude: -4.951),
+  const PortLocation(name: "Puerto de Chipiona", latitude: 36.746783639693064, longitude: -6.428722326646321),
+  const PortLocation(name: "Puerto de Sancti Petri", latitude: 36.3939, longitude: -6.2111),
+  const PortLocation(name: "Puerto de Rota", latitude: 36.6167, longitude: -6.3500),
+  const PortLocation(name: "Puerto Deportivo de Benalmádena", latitude: 36.5959, longitude: -4.5152),
+  const PortLocation(name: "Puerto de Tarifa", latitude: 36.0084, longitude: -5.6033),
+];
+
 class AdminBoatEditPage extends StatefulWidget {
   const AdminBoatEditPage({super.key});
 
@@ -22,9 +53,12 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
   late TextEditingController priceController;
   late TextEditingController categoryController;
   late TextEditingController licenseController;
-  late TextEditingController portNameController;
   late TextEditingController capacityController;
   late TextEditingController depositController;
+
+  // Variables para controlar el puerto y sus coordenadas
+  PortLocation? _selectedPort;
+  List<PortLocation> _dropdownPorts = List.from(availablePorts);
 
   final List<String> availableAssets = [
     'assets/images/boats/catamaran.jpg',
@@ -57,7 +91,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     priceController = TextEditingController();
     categoryController = TextEditingController();
     licenseController = TextEditingController();
-    portNameController = TextEditingController();
     capacityController = TextEditingController();
     depositController = TextEditingController();
   }
@@ -75,10 +108,24 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
         priceController.text = editingBoat!.pricePerDay.toString();
         categoryController.text = editingBoat!.category;
         licenseController.text = editingBoat!.requiredLicense;
-        portNameController.text = editingBoat!.portName;
         capacityController.text = editingBoat!.capacity.toString();
         depositController.text = editingBoat!.depositAmount.toString();
         selectedAssets = List.from(editingBoat!.images);
+
+        // Controlamos si el puerto que viene de Firebase ya existe en nuestra lista o hay que añadirlo
+        final existingPort = _dropdownPorts.firstWhere(
+              (p) => p.name == editingBoat!.portName,
+          orElse: () {
+            final customPort = PortLocation(
+              name: editingBoat!.portName,
+              latitude: editingBoat!.location.latitude,
+              longitude: editingBoat!.location.longitude,
+            );
+            _dropdownPorts.add(customPort); // Lo inyectamos a la lista para que el dropdown no rompa
+            return customPort;
+          },
+        );
+        _selectedPort = existingPort;
       }
       _isInit = false;
     }
@@ -97,6 +144,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     final boatProvider = context.read<BoatProvider>();
     final String documentId = idController.text.trim().toUpperCase();
 
+    // Vinculamos dinámicamente las coordenadas y el nombre del puerto seleccionado
     final boatData = Boat(
       id: documentId,
       name: nameController.text.trim(),
@@ -104,9 +152,11 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
       pricePerDay: double.tryParse(priceController.text) ?? 0,
       requiredLicense: licenseController.text.trim(),
       capacity: int.tryParse(capacityController.text) ?? 0,
-      portName: portNameController.text.trim(),
+      portName: _selectedPort?.name ?? '',
       images: selectedAssets,
-      location: editingBoat?.location ?? const GeoPoint(0, 0),
+      location: _selectedPort != null
+          ? GeoPoint(_selectedPort!.latitude, _selectedPort!.longitude)
+          : const GeoPoint(0, 0),
       depositAmount: double.tryParse(depositController.text) ?? 0,
       isAvailable: editingBoat?.isAvailable ?? true,
       ratingAvg: editingBoat?.ratingAvg ?? 0.0,
@@ -324,13 +374,36 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
                     ),
                   ),
                   const SizedBox(width: 12),
+                  // --- CAMBIADO: AHORA ES UN DESPLEGABLE DE PUERTOS COMPLETO ---
                   Expanded(
-                    child: CustomTextField(
-                      controller: portNameController,
-                      labelText: 'Puerto Base',
-                      hintText: 'Nombre del puerto',
-                      prefixIcon: Icons.anchor,
-                      validator: (v) => v!.isEmpty ? 'Requerido' : null,
+                    child: DropdownButtonFormField<PortLocation>(
+                      isExpanded: true,
+                      alignment: Alignment.centerLeft,
+                      initialValue: _selectedPort,
+                      decoration: const InputDecoration(
+                        labelText: 'Puerto Base',
+                        prefixIcon: Icon(Icons.anchor, size: 20),
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        isDense: true,
+                      ),
+                      items: _dropdownPorts.map((PortLocation port) {
+                        return DropdownMenuItem<PortLocation>(
+                          value: port,
+                          child: Text(
+                            port.name,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (PortLocation? val) {
+                        setState(() {
+                          _selectedPort = val;
+                        });
+                      },
+                      validator: (v) => v == null ? 'Requerido' : null,
                     ),
                   ),
                 ],
@@ -424,7 +497,6 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     priceController.dispose();
     categoryController.dispose();
     licenseController.dispose();
-    portNameController.dispose();
     capacityController.dispose();
     depositController.dispose();
     super.dispose();
