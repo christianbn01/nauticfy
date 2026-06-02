@@ -48,10 +48,44 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     super.dispose();
   }
 
+  void _showDeleteDialog(BuildContext context, String id) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Text("¿Quitar de la pantalla?", style: TextStyle(fontWeight: FontWeight.bold)),
+        content: const Text("El barco se ocultará de esta lista visualmente, pero seguirá existiendo en la base de datos."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              context.read<BoatProvider>().toggleBoatVisibility(id);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Barco ocultado de la lista"),
+                  backgroundColor: Colors.blueGrey,
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+            child: const Text("Quitar", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final boatProvider = context.watch<BoatProvider>();
-    final filteredBoats = boatProvider.filteredBoats;
+
+    final filteredBoats = boatProvider.filteredBoats.where((boat) {
+      return !boatProvider.hiddenBoatIds.contains(boat.id);
+    }).toList();
 
     final selectedDayBookings = boatProvider.bookings.where((b) {
       return isSameDay(b.date, _selectedDay);
@@ -82,7 +116,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
+                          color: Colors.black.withOpacity(0.1),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),
@@ -141,12 +175,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                   final boat = filteredBoats[index];
                   return BoatAdminCard(
                     boat: boat,
-                    onDelete: () =>
-                        _showDeleteDialog(context, boatProvider, boat.id),
-                    onStatusChange: (status) =>
-                        boatProvider.updateBoatStatus(boat.id, status),
-                    onTap: () => Navigator.pushNamed(context, '/details',
-                        arguments: boat),
+                    onDelete: () => _showDeleteDialog(context, boat.id),
+                    onStatusChange: (status) => boatProvider.updateBoatStatus(boat.id, status),
+                    onTap: () => Navigator.pushNamed(context, '/details', arguments: boat),
                   );
                 },
               ),
@@ -176,7 +207,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF0D233D).withValues(alpha: 0.1),
+                        color: const Color(0xFF0D233D).withOpacity(0.1),
                         border: Border.all(color: const Color(0xFF0D233D), width: 1.5),
                       ),
                     ),
@@ -220,7 +251,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -280,8 +311,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  Widget _buildSelectedBookingsList(
-      BoatProvider provider, List<Booking> bookings) {
+  Widget _buildSelectedBookingsList(BoatProvider provider, List<Booking> bookings) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -394,7 +424,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 borderRadius: BorderRadius.circular(15),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: Colors.black.withOpacity(0.05),
                     blurRadius: 5,
                     offset: const Offset(0, 2),
                   )
@@ -425,31 +455,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  void _showDeleteDialog(
-      BuildContext context, BoatProvider provider, String id) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("¿Borrar barco?"),
-        content: const Text("Esta acción no se puede deshacer."),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancelar")),
-          TextButton(
-            onPressed: () async {
-              await provider.deleteBoat(id);
-              if (context.mounted) {
-                Navigator.pop(context);
-              }
-            },
-            child: const Text("Borrar", style: TextStyle(color: Colors.red)),
-          ),
-        ],
       ),
     );
   }

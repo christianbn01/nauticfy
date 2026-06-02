@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
@@ -134,21 +135,45 @@ class _LoginPageState extends State<LoginPage> {
               onPressed: () async {
                 setState(() => _errorMessage = null);
 
-                if (_passwordController.text.trim().isEmpty) {
+                final email = _emailController.text.trim();
+                final password = _passwordController.text.trim();
+
+                if (email.isEmpty) {
+                  setState(() => _errorMessage = 'El correo no es válido');
+                  return;
+                }
+
+                final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                if (!emailRegex.hasMatch(email)) {
+                  setState(() => _errorMessage = 'El correo no es válido');
+                  return;
+                }
+
+                if (password.isEmpty) {
                   setState(() => _errorMessage = 'La contraseña es incorrecta');
                   return;
                 }
 
                 try {
-                  await authProvider.signIn(
-                      _emailController.text.trim(),
-                      _passwordController.text.trim()
-                  );
+                  await authProvider.signIn(email, password);
                   if (context.mounted) {
                     _handleNavigation(context, authProvider);
                   }
+                } on fb.FirebaseAuthException catch (e) {
+                  if (e.code == 'user-not-found' || e.code == 'invalid-email') {
+                    setState(() => _errorMessage = 'El correo no es válido');
+                  } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+                    setState(() => _errorMessage = 'La contraseña es incorrecta');
+                  } else {
+                    setState(() => _errorMessage = 'El correo no es válido');
+                  }
                 } catch (e) {
-                  setState(() => _errorMessage = 'La contraseña es incorrecta');
+                  final errorString = e.toString().toLowerCase();
+                  if (errorString.contains('user-not-found') || errorString.contains('invalid-email')) {
+                    setState(() => _errorMessage = 'El correo no es válido');
+                  } else {
+                    setState(() => _errorMessage = 'La contraseña es incorrecta');
+                  }
                 }
               },
             ),

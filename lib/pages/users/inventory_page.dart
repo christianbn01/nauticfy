@@ -61,9 +61,13 @@ class _InventoryPageState extends State<InventoryPage> {
   @override
   Widget build(BuildContext context) {
     final boatProvider = context.watch<BoatProvider>();
-    final filteredBoats = boatProvider.filteredBoats;
     final authProv = context.read<AuthProvider>();
     final notificationProv = context.read<NotificationProvider>();
+
+    // FILTRADO GLOBAL: Excluimos los barcos que el admin ocultó en el Provider
+    final filteredBoats = boatProvider.filteredBoats.where((boat) {
+      return !boatProvider.hiddenBoatIds.contains(boat.id);
+    }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -165,7 +169,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 CircleAvatar(
                   radius: 19,
                   backgroundColor: isLoggedIn
-                      ? const Color(0xFF0D233D).withValues(alpha: 0.1)
+                      ? const Color(0xFF0D233D).withOpacity(0.1)
                       : Colors.grey.shade200,
                   backgroundImage: (isLoggedIn && user.profileImageUrl.isNotEmpty)
                       ? (user.profileImageUrl.startsWith('http')
