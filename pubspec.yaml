@@ -23,6 +23,7 @@ dependencies:
   flutter_pdfview: ^1.4.4
   syncfusion_flutter_pdfviewer: ^33.2.5
 
+  url_launcher: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

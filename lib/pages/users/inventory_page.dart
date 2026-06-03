@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
-import '../../providers/notification_provider.dart';
 import '../../widgets/boat_user_card.dart';
 import '../../widgets/notification_icon_button.dart';
+import '../users/booking_page.dart';
 
 class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key});
@@ -63,7 +63,6 @@ class _InventoryPageState extends State<InventoryPage> {
     final boatProvider = context.watch<BoatProvider>();
     final filteredBoats = boatProvider.filteredBoats;
     final authProv = context.read<AuthProvider>();
-    final notificationProv = context.read<NotificationProvider>();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -100,7 +99,7 @@ class _InventoryPageState extends State<InventoryPage> {
                     onTap: () {
                       Navigator.pushNamed(context, '/details', arguments: boat);
                     },
-                    onReserve: () async {
+                    onReserve: () {
                       final user = authProv.user;
 
                       if (user == null) {
@@ -108,23 +107,10 @@ class _InventoryPageState extends State<InventoryPage> {
                         return;
                       }
 
-                      try {
-                        await notificationProv.sendBookingNotification(user, boat);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text("Solicitud enviada para ${boat.name}"),
-                              backgroundColor: const Color(0xFF26A69A),
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Error al procesar la reserva")),
-                          );
-                        }
-                      }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => BookingPage(boat: boat)),
+                      );
                     },
                   );
                 },
