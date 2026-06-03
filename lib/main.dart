@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:ocean_rent/pages/admin/admin_bookings_page.dart';
 import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_list_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_licenses_page.dart';
@@ -53,17 +54,24 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       home: const AuthWrapper(),
       routes: {
+        //Rutas usuarios
         '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterPage(),
+        '/profile': (context) => const ProfilePage(),
         '/inventory': (context) => const InventoryPage(),
+        '/details': (context) => const BoatDetailsPage(),
+
+        //Rutas admin
+        '/admin_panel' : (context) => const AdminPanelPage(),
         '/admin_inventory': (context) => const AdminInventoryPage(),
         '/admin_users': (context) => const AdminUserListPage(),
         '/admin_licenses': (context) => const AdminUserLicensesPage(),
-        '/profile': (context) => const ProfilePage(),
-        '/details': (context) => const BoatDetailsPage(),
+        '/admin_bookings' : (context) => const AdminBookingsPage(),
         '/edit': (context) => const AdminBoatEditPage(),
-        '/admin_panel' : (context) => const AdminPanelPage(),
+
+        //Rutas generales
         '/notifications' : (context) => const NotificationsPage(),
+
       },
     );
   }

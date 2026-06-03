@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+// Extensión para iconos y colores (puede estar en un archivo aparte, pero aquí está incluida para simplicidad)
 extension NotificationVisuals on String {
-
   IconData get toNotificationIcon {
     switch (this) {
       case 'booking':
@@ -21,7 +21,7 @@ extension NotificationVisuals on String {
   Color get toNotificationColor {
     switch (this) {
       case 'booking':
-        return const Color(0xFF26A69A);
+        return const Color(0xFF26A98C);
       case 'status':
         return Colors.blueAccent;
       case 'license':

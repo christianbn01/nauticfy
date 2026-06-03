@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
+import '../../core/config/license_hierarchy.dart';
 
 class AdminUserLicensesPage extends StatefulWidget {
   const AdminUserLicensesPage({super.key});
@@ -21,13 +22,7 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
   final Color customBlue = const Color(0xFF0A2342);
   bool _isFabVisible = true;
 
-  final List<String> _licenseTypes = [
-    'Licencia de Navegación (Antiguo Titulín)',
-    'PNB (Patrón de Navegación Básica)',
-    'PER (Patrón de Embarcaciones de Recreo)',
-    'Patrón de Yate',
-    'Capitán de Yate'
-  ];
+  final List<String> _licenseTypes = LicenseHierarchy.allLicenses;
 
   @override
   void initState() {
@@ -90,7 +85,7 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
         : "Tu licencia ha sido rechazada. Motivo: $reason";
 
     _firestore.collection('notifications').add({
-      'title': status == 'accepted' ? 'Licencia Aprobada' : 'Licencia Caldera',
+      'title': status == 'accepted' ? 'Licencia Aprobada' : 'Licencia Rechazada',
       'body': message,
       'category': 'system',
       'sender_id': adminRef,

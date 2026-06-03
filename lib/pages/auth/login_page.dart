@@ -7,7 +7,6 @@ import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/boat_provider.dart';
 import 'register_page.dart';
-import '../admin/admin_inventory_page.dart';
 import '../users/inventory_page.dart';
 
 class LoginPage extends StatefulWidget {
