@@ -6,6 +6,7 @@ import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_list_page.dart';
 import 'package:ocean_rent/pages/admin/admin_user_licenses_page.dart';
 import 'package:ocean_rent/pages/admin/notifications_page.dart';
+import 'package:ocean_rent/pages/users/booking_page.dart';
 import 'package:ocean_rent/providers/notification_provider.dart';
 import 'package:ocean_rent/providers/review_provider.dart';
 import 'package:provider/provider.dart';

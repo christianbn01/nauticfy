@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../core/config/license_hierarchy.dart';
 import '../../models/boat_model.dart';
 import '../../providers/boat_provider.dart';
 import '../../widgets/primary_button.dart';
@@ -37,13 +38,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
     'assets/images/boats/motodeagua.jpg',
   ];
 
-  final List<String> _licenseOptions = [
-    'Titulín',
-    'PNB',
-    'PER',
-    'Patrón de Yate',
-    'Capitán de Yate'
-  ];
+  final List<String> _licenseOptions = LicenseHierarchy.allLicenses;
 
   List<String> selectedAssets = [];
   bool _isInit = true;

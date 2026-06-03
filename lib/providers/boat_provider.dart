@@ -33,16 +33,28 @@ class BoatProvider extends ChangeNotifier {
       notifyListeners();
     });
 
+    _listenBookings();
+  }
+
+  void _listenBookings() {
+    _bookingsSubscription?.cancel();
+    _bookings = [];
+    notifyListeners();
+
     _bookingsSubscription = _firestore.collection('bookings')
         .snapshots()
         .listen((snapshot) {
-      _bookings = snapshot.docs.map((doc) {
-        return Booking.fromFirestore(doc.data(), doc.id);
-      }).toList();
+      _bookings = snapshot.docs.map((doc) => Booking.fromFirestore(doc.data(), doc.id)).toList();
       notifyListeners();
     }, onError: (e) {
-      debugPrint("Error en stream de reservas: $e");
+      debugPrint(" Error stream bookings: $e");
     });
+  }
+
+  void refreshBookings() {
+    _bookings = [];
+    _listenBookings();
+    notifyListeners();
   }
 
   @override
@@ -88,8 +100,9 @@ class BoatProvider extends ChangeNotifier {
   }
 
   List<Map<String, DateTime>> getBlockedRangesForBoat(DocumentReference boatRef) {
+    final boatId = boatRef.id;
     return _bookings
-        .where((b) => b.boatId == boatRef && (b.status == 'confirmed' || b.status == 'pending'))
+        .where((b) => b.boatId.id == boatId && (b.status == 'confirmed' || b.status == 'pending'))
         .map((b) => {
       'start': b.pickupDate,
       'end': b.returnDate.add(const Duration(hours: horasLimpieza))
@@ -162,7 +175,7 @@ class BoatProvider extends ChangeNotifier {
     } catch (e) {
       String msg = e.toString();
       if (msg.contains('CONFLICTO')) {
-        throw Exception("Horario no disponible. Alguien reservó antes que tú.");
+        throw Exception("Horario no disponible.");
       }
       throw Exception("Error al reservar: $msg");
     }
@@ -234,7 +247,6 @@ class BoatProvider extends ChangeNotifier {
   }
 
   void clearSensitiveData() {
-    _bookings = [];
     _searchQuery = "";
     _selectedCategory = "Todos";
     notifyListeners();

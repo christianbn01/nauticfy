@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/booking_model.dart';
+import '../../core/config/license_hierarchy.dart';
 
 class AdminBookingsPage extends StatefulWidget {
   final DateTime? selectedDate;
@@ -15,16 +16,14 @@ class AdminBookingsPage extends StatefulWidget {
 }
 
 class _AdminBookingsPageState extends State<AdminBookingsPage> {
-  String _filterStatus = 'pending'; // 'all', 'pending', 'confirmed'
+  String _filterStatus = 'pending';
 
   @override
   Widget build(BuildContext context) {
     final boatProvider = context.watch<BoatProvider>();
 
-    // 1. Obtener todas las reservas no rechazadas
     List<Booking> allBookings = boatProvider.bookings.where((b) => b.status != 'rejected').toList();
 
-    // 2. Filtrar por día si venimos del calendario
     if (widget.selectedDate != null) {
       final start = DateTime(widget.selectedDate!.year, widget.selectedDate!.month, widget.selectedDate!.day);
       final end = start.add(const Duration(days: 1));
@@ -32,18 +31,15 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
       b.pickupDate.isBefore(end) && b.returnDate.isAfter(start)
       ).toList();
     } else {
-      // Si es vista global, ordenar por fecha
       allBookings.sort((a, b) => a.pickupDate.compareTo(b.pickupDate));
     }
 
-    // 3. Aplicar filtro de pestaña
     if (_filterStatus == 'pending') {
       allBookings = allBookings.where((b) => b.status == 'pending').toList();
     } else if (_filterStatus == 'confirmed') {
       allBookings = allBookings.where((b) => b.status == 'confirmed').toList();
     }
 
-    // 4. Agrupar por fecha para los encabezados
     Map<String, List<Booking>> grouped = {};
     for (var b in allBookings) {
       String key = DateFormat('yyyy-MM-dd').format(b.pickupDate);
@@ -67,7 +63,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
       ),
       body: Column(
         children: [
-          // PESTAÑAS DE FILTRO
           Container(
             color: Colors.white,
             child: Row(
@@ -78,7 +73,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
               ],
             ),
           ),
-
           Expanded(
             child: allBookings.isEmpty
                 ? Center(child: Text("No hay reservas ${_filterStatus == 'pending' ? 'pendientes' : ''}."))
@@ -88,7 +82,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
               itemBuilder: (context, index) {
                 String dateKey = sortedDates[index];
                 List<Booking> dayList = grouped[dateKey]!;
-
                 DateTime date = DateFormat('yyyy-MM-dd').parse(dateKey);
                 String header = DateFormat('EEEE, d MMMM', 'es_ES').format(date);
                 header = header[0].toUpperCase() + header.substring(1);
@@ -128,7 +121,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
     );
   }
 
-  // ✅ TARJETA QUE MUESTRA DATOS GUARDADOS (SIN CÁLCULOS)
   Widget _buildDetailedCard(BuildContext context, BoatProvider provider, Booking booking) {
     final isPending = booking.status == 'pending';
     final boat = provider.getBoatById(booking.boatId.id);
@@ -155,7 +147,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // --- 1. DATOS DEL CLIENTE ---
                 const Text("👤 Datos del Cliente:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 FutureBuilder<DocumentSnapshot>(
                   future: FirebaseFirestore.instance.collection('users').doc(booking.userId.id).get(),
@@ -163,8 +154,19 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                     if (!snapshot.hasData || !snapshot.data!.exists) return const CircularProgressIndicator();
                     final data = snapshot.data!.data() as Map<String, dynamic>;
 
-                    final licenseData = data['nautical_license'] as Map<String, dynamic>?;
+                    Map<String, dynamic>? licenseData;
+                    if (data.containsKey('nautical_license')) {
+                      licenseData = data['nautical_license'] as Map<String, dynamic>?;
+                    }
+
                     final String lStatus = licenseData?['status'] ?? 'pending';
+                    String clientLicenseType = 'Sin licencia';
+                    if (licenseData != null) {
+                      clientLicenseType = licenseData['license_type'] ??
+                          licenseData['type'] ??
+                          'Sin licencia';
+                    }
+                    final String boatRequiredLicense = boat?.requiredLicense ?? 'N/A';
 
                     Color badgeColor = Colors.orange;
                     String badgeText = "Licencia Pendiente";
@@ -173,7 +175,7 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
 
                     if (lStatus == 'accepted') {
                       badgeColor = Colors.green;
-                      badgeText = "Licencia Aprobada";
+                      badgeText = "Licencia Aprobada: $clientLicenseType";
                       badgeIcon = Icons.check_circle;
                     } else if (lStatus == 'rejected') {
                       badgeColor = Colors.red;
@@ -186,12 +188,55 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildInfoRow("Nombre completo:", "${data['firstname'] ?? ''} ${data['lastname'] ?? ''}"),
+                        _buildInfoRow("Nombre completo:", "${data['firstName'] ?? data['firstname'] ?? ''} ${data['lastName'] ?? data['lastname'] ?? ''}"),
                         _buildInfoRow("Email:", data['email'] ?? 'N/A'),
-                        _buildInfoRow("Teléfono:", data['phoneNumber'] ?? 'N/A'),
+                        _buildInfoRow("Teléfono:", data['phoneNumber'] ?? data['phone'] ?? 'N/A'),
                         if (data['dni'] != null) _buildInfoRow("DNI/NIE:", data['dni']),
+                        const SizedBox(height: 12),
 
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.shade300),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("📋 Validación de Licencias", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text("Requerida:", style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                        Text(boatRequiredLicense, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward, size: 16, color: Colors.grey),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text("Cliente:", style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                        Text(clientLicenseType, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              _buildLicenseValidationBadge(boatRequiredLicense, clientLicenseType, lStatus, booking.captain),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 8),
+
                         InkWell(
                           onTap: canClickToReview ? () => Navigator.pushNamed(context, '/admin_licenses') : null,
                           borderRadius: BorderRadius.circular(4),
@@ -221,7 +266,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
 
                 const Divider(height: 20, thickness: 1, color: Colors.grey),
 
-                // --- 2. DATOS DEL BARCO ---
                 const Text("⛵ Barco:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 Padding(
                   padding: const EdgeInsets.only(top: 4.0),
@@ -236,69 +280,100 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
 
                 const Divider(height: 20, thickness: 1, color: Colors.grey),
 
-                // --- 3. DESGLOSE DE PRECIOS (LEÍDO DE LA BD) ---
                 const Text("💰 Desglose de Precios:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 Container(
                   margin: const EdgeInsets.only(top: 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                  child: Column(
-                    children: [
-                      // Fechas
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Builder(
+                    builder: (context) {
+                      // ✅ CÁLCULO DINÁMICO: Garantiza que extras y total cuadren matemáticamente
+                      double displayExtras = booking.extrasCost;
+                      if (displayExtras == 0 && (booking.captain || booking.catering)) {
+                        final days = booking.returnDate.difference(booking.pickupDate).inHours / 24.0;
+                        if (booking.captain) displayExtras += days * 80.0;
+                        if (booking.catering) displayExtras += days * 45.0;
+                      }
+
+                      final displayTotal = booking.rentalCost + displayExtras + booking.depositAmount;
+
+                      return Column(
                         children: [
-                          _buildDetailBox("Recogida", _formatDateTime(booking.pickupDate)),
-                          const Icon(Icons.arrow_forward, size: 16, color: Colors.grey),
-                          _buildDetailBox("Devolución", _formatDateTime(booking.returnDate)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _buildDetailBox("Recogida", _formatDateTime(booking.pickupDate)),
+                              const Icon(Icons.arrow_forward, size: 16, color: Colors.grey),
+                              _buildDetailBox("Devolución", _formatDateTime(booking.returnDate)),
+                            ],
+                          ),
+                          const Divider(height: 16, color: Colors.grey),
+
+                          _buildPriceRow("Alquiler Barco", "${booking.rentalCost.toStringAsFixed(2)} €"),
+
+                          if (booking.captain || booking.catering)
+                            _buildPriceRow(
+                              "Extras (${booking.captain ? 'Capitán' : ''}${booking.captain && booking.catering ? ' + ' : ''}${booking.catering ? 'Catering' : ''})",
+                              "+ ${displayExtras.toStringAsFixed(2)} €",
+                            )
+                          else
+                            _buildPriceRow("Extras", "Ninguno", isBold: false),
+
+                          _buildPriceRow("Fianza/Depósito", "+ ${booking.depositAmount.toStringAsFixed(2)} €"),
+
+                          const Divider(height: 16, color: Colors.grey),
+
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text("TOTAL", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              Text("${displayTotal.toStringAsFixed(2)} €",
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D))),
+                            ],
+                          ),
                         ],
-                      ),
-                      const Divider(height: 16, color: Colors.grey),
-
-                      // Valores guardados directamente
-                      _buildPriceRow("Alquiler Barco", "${booking.rentalCost.toStringAsFixed(2)} €"),
-
-                      if (booking.extrasCost > 0)
-                        _buildPriceRow("Extras (Patrón/Catering)", "+ ${booking.extrasCost.toStringAsFixed(2)} €"),
-
-                      if (booking.extrasCost == 0)
-                        _buildPriceRow("Extras", "Ninguno", isBold: false),
-
-                      const Divider(height: 16, color: Colors.grey),
-
-                      // TOTAL GUARDADO
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text("TOTAL PAGADO", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          Text("${booking.totalPrice.toStringAsFixed(2)} €",
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D))),
-                        ],
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
 
-                // --- BOTONES DE ACCIÓN ---
                 if (isPending) ...[
                   const SizedBox(height: 20),
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.close, color: Colors.red),
-                          label: const Text("Rechazar", style: TextStyle(color: Colors.red)),
-                          style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.red)),
+                        child: ElevatedButton(
                           onPressed: () => _handleAction(context, provider, booking.id, 'rejected'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 48),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: const Text(
+                            "RECHAZAR",
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: ElevatedButton.icon(
-                          icon: const Icon(Icons.check, color: Colors.white),
-                          label: const Text("Aceptar", style: TextStyle(color: Colors.white)),
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D233D)),
+                        child: ElevatedButton(
                           onPressed: () => _checkLicenseAndApprove(context, provider, booking),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D233D),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 48),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: const Text(
+                            "ACEPTAR",
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                          ),
                         ),
                       ),
                     ],
@@ -307,13 +382,22 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.undo, size: 18),
-                      label: const Text("Volver a Pendiente"),
-                      style: OutlinedButton.styleFrom(foregroundColor: Colors.orange),
+                    child: ElevatedButton(
                       onPressed: () => _handleAction(context, provider, booking.id, 'pending'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        "VOLVER A PENDIENTE",
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                      ),
                     ),
-                  )
+                  ),
                 ]
               ],
             ),
@@ -323,7 +407,56 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
     );
   }
 
-  // Helpers visuales
+  Widget _buildLicenseValidationBadge(String required, String client, String status, bool hasCaptain) {
+    if (hasCaptain) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.blue.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.blue, width: 1),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.person_outline, size: 14, color: Colors.blue),
+            SizedBox(width: 6),
+            Text(
+              "Capitán contratado - Licencia no requerida",
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.blue),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final isValid = status == 'accepted' && LicenseHierarchy.canSkipperBoat(client, required);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: isValid ? Colors.green.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: isValid ? Colors.green : Colors.orange, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isValid ? Icons.verified_user : Icons.warning_amber_rounded,
+            size: 14,
+            color: isValid ? Colors.green : Colors.orange,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isValid ? "Licencia válida para este barco" : "Licencia insuficiente",
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isValid ? Colors.green : Colors.orange),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildInfoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2.0),
@@ -360,7 +493,6 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
     );
   }
 
-  // Lógica de Negocio
   void _checkLicenseAndApprove(BuildContext context, BoatProvider provider, Booking booking) async {
     showDialog(context: context, barrierDismissible: false, builder: (_) => const Center(child: CircularProgressIndicator()));
     try {
@@ -406,15 +538,20 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
     try {
       if (newStatus == 'confirmed') {
         await provider.approveBooking(id);
-      }else if (newStatus == 'rejected') {
+      } else if (newStatus == 'rejected') {
         await provider.rejectBooking(id);
-      }else if (newStatus == 'pending') {
+      } else if (newStatus == 'pending') {
         await FirebaseFirestore.instance.collection('bookings').doc(id).update({'status': 'pending'});
-        await provider.fetchBoats();
       }
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(newStatus == 'confirmed' ? "Aceptada" : (newStatus == 'rejected' ? "Denegada" : "Revertida"))));
+
+      if (context.mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(newStatus == 'confirmed' ? "Aceptada" : (newStatus == 'rejected' ? "Denegada" : "Revertida"))),
+        );
+      }
     } catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red));
     }
   }
 

@@ -9,6 +9,7 @@ import '../../models/boat_model.dart';
 import '../../providers/notification_provider.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/custom_time_picker.dart';
+import '../../core/config/license_hierarchy.dart';
 
 class BookingPage extends StatefulWidget {
   final Boat boat;
@@ -49,10 +50,18 @@ class _BookingPageState extends State<BookingPage> {
     super.initState();
     Intl.defaultLocale = 'es_ES';
 
-    context.read<BoatProvider>().fetchBoats().then((_) {
-      _calculatePrice();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final provider = context.read<BoatProvider>();
+      if (provider.bookings.isEmpty) {
+        await provider.fetchBoats();
+      }
+      if (mounted) {
+        setState(() {});
+      }
     });
   }
+
+
 
   void _calculatePrice() {
     if (_pickupDate != null && _returnDate != null) {
@@ -69,21 +78,15 @@ class _BookingPageState extends State<BookingPage> {
       }
 
       final daysFraction = diff.inHours / 24.0;
-
       _subtotalAlquiler = daysFraction * _pricePerDay;
 
       double extrasTotal = 0.0;
-      if (_captain) {
-        extrasTotal += daysFraction * _priceCaptainPerDay;
-      }
-      if (_catering) {
-        extrasTotal += daysFraction * _priceCateringPerDay;
-      }
+      if (_captain) extrasTotal += daysFraction * _priceCaptainPerDay;
+      if (_catering) extrasTotal += daysFraction * _priceCateringPerDay;
       _subtotalExtras = extrasTotal;
 
       _depositAmount = _pricePerDay * _depositPercentage;
       _totalPrice = _subtotalAlquiler + _subtotalExtras + _depositAmount;
-
       setState(() {});
     } else {
       setState(() {
@@ -95,9 +98,36 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
+  bool _isDateOccupied(DateTime day, BoatProvider provider) {
+    final today = DateTime.now();
+    final targetDay = DateTime(day.year, day.month, day.day);
+    if (targetDay.isBefore(DateTime(today.year, today.month, today.day))) return true;
+
+    final occupiedBookings = provider.bookings.where((b) {
+      return b.boatId.id == widget.boat.id &&
+          (b.status == 'confirmed' || b.status == 'pending');
+    }).toList();
+
+    for (var booking in occupiedBookings) {
+      final start = DateTime(booking.pickupDate.year, booking.pickupDate.month, booking.pickupDate.day);
+      final endWithCleaning = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day).add(const Duration(days: 1));
+      if (!targetDay.isBefore(start) && targetDay.isBefore(endWithCleaning)) return true;
+    }
+    return false;
+  }
+
+  bool _isRangeValid(DateTime start, DateTime end, BoatProvider provider) {
+    DateTime current = start;
+    while (!current.isAfter(end)) {
+      if (_isDateOccupied(current, provider)) return false;
+      current = current.add(const Duration(days: 1));
+    }
+    return true;
+  }
+
   List<DateTime> _getOccupiedDays(BoatProvider provider) {
     final occupiedBookings = provider.bookings.where((b) {
-      return b.boatId == widget.boat.id &&
+      return b.boatId.id == widget.boat.id &&
           (b.status == 'confirmed' || b.status == 'pending');
     }).toList();
 
@@ -137,14 +167,10 @@ class _BookingPageState extends State<BookingPage> {
 
               if (isPickup) {
                 _pickupDate = DateTime(dayToUse.year, dayToUse.month, dayToUse.day, newTime.hour, newTime.minute);
-                if (_returnDate != null && _pickupDate!.isAfter(_returnDate!)) {
-                  _returnDate = null;
-                }
+                if (_returnDate != null && _pickupDate!.isAfter(_returnDate!)) _returnDate = null;
               } else {
                 _returnDate = DateTime(dayToUse.year, dayToUse.month, dayToUse.day, newTime.hour, newTime.minute);
-                if (_pickupDate != null && _returnDate!.isBefore(_pickupDate!)) {
-                  _returnDate = null;
-                }
+                if (_pickupDate != null && _returnDate!.isBefore(_pickupDate!)) _returnDate = null;
               }
               _calculatePrice();
             });
@@ -170,71 +196,55 @@ class _BookingPageState extends State<BookingPage> {
     final userData = userDoc.data() as Map<String, dynamic>;
     final licenseData = userData['nautical_license'] as Map<String, dynamic>?;
 
-    if (licenseData == null || licenseData['status'] != 'accepted') {
-      if (!_captain) {
-        final continueWithoutCaptain = await _showLicenseWarningDialog(context, requireCaptain: true);
-        if (!continueWithoutCaptain) return;
-      }
+    if (_captain) {
       await _submitBooking();
+      return;
+    }
+
+    if (licenseData == null || licenseData['status'] != 'accepted') {
+      await _showLicenseWarningDialog(requireCaptain: true);
       return;
     }
 
     final userLicenseType = licenseData['license_type'] as String?;
     final requiredLicense = widget.boat.requiredLicense;
 
-    final licenseHierarchy = {
-      'sin licencia': 0,
-      'patrón': 1,
-      'patrón yate': 2,
-      'capitán yate': 3,
-      'patrón embarcación de recreo': 1,
-      'capitán embarcación de recreo': 2,
-    };
-
-    final userLevel = licenseHierarchy[userLicenseType?.toLowerCase()] ?? 0;
-    final requiredLevel = licenseHierarchy[requiredLicense.toLowerCase()] ?? 0;
+    final userLevel = LicenseHierarchy.getLevel(userLicenseType);
+    final requiredLevel = LicenseHierarchy.getLevel(requiredLicense);
 
     if (userLevel < requiredLevel) {
-      if (!_captain) {
-        final continueWithCaptain = await _showLicenseWarningDialog(context, requireCaptain: false);
-        if (!continueWithCaptain) return;
-      }
+      await _showLicenseWarningDialog(requireCaptain: false);
+      return;
     }
 
     await _submitBooking();
   }
 
-  Future<bool> _showLicenseWarningDialog(BuildContext context, {required bool requireCaptain}) {
-    return showDialog<bool>(
+  Future<void> _showLicenseWarningDialog({required bool requireCaptain}) async {
+    return showDialog(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text("Advertencia de Licencia"),
+          title: const Text("Licencia Insuficiente"),
           content: Text(
             requireCaptain
-                ? "No tienes una licencia náutica válida. Debes contratar un capitán."
-                : "Tu licencia no cubre este tipo de embarcación (${widget.boat.requiredLicense}). ¿Contratar un capitán?",
+                ? "No tienes una licencia náutica válida registrada. Para reservar este barco es obligatorio contratar un capitán."
+                : "Tu licencia actual no cubre el nivel requerido por este barco (${widget.boat.requiredLicense}). Se marcará automáticamente la opción 'Alquilar patrón'.",
           ),
           actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text("Cancelar"),
-            ),
-            TextButton(
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text("Cancelar")),
+            ElevatedButton(
               onPressed: () {
-                if (requireCaptain) {
-                  setState(() {
-                    _captain = true;
-                  });
-                }
-                Navigator.of(context).pop(true);
+                setState(() => _captain = true);
+                Navigator.of(context).pop();
               },
-              child: Text(requireCaptain ? "Aceptar y Contratar Capitán" : "Sí, Contratar Capitán"),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D233D)),
+              child: const Text("Aceptar", style: TextStyle(color: Colors.white)),
             ),
           ],
         );
       },
-    ).then((value) => value ?? false);
+    );
   }
 
   Future<void> _submitBooking() async {
@@ -242,24 +252,39 @@ class _BookingPageState extends State<BookingPage> {
       _showError("Por favor, selecciona fecha y hora de recogida y devolución.");
       return;
     }
-
     if (!_returnDate!.isAfter(_pickupDate!)) {
       _showError("La fecha/hora de devolución debe ser posterior a la de recogida.");
       return;
     }
 
-    final authProvider = context.read<AuthProvider>();
     final boatProvider = context.read<BoatProvider>();
-    final notificationProv = context.read<NotificationProvider>();
+    if (!_isRangeValid(_pickupDate!, _returnDate!, boatProvider)) {
+      _showError("El rango seleccionado contiene días ya reservados.");
+      return;
+    }
 
+    final authProvider = context.read<AuthProvider>();
     if (authProvider.user == null) {
       _showError("Debes iniciar sesión.");
       return;
     }
 
+    final notificationProv = context.read<NotificationProvider>();
+
     setState(() => _isLoading = true);
 
     try {
+      final diff = _returnDate!.difference(_pickupDate!);
+      final daysFraction = diff.inHours / 24.0;
+
+      final rentalCost = daysFraction * _pricePerDay;
+      double extrasCost = 0.0;
+      if (_captain) extrasCost += daysFraction * _priceCaptainPerDay;
+      if (_catering) extrasCost += daysFraction * _priceCateringPerDay;
+
+      final depositAmount = _pricePerDay * _depositPercentage;
+      final totalPrice = rentalCost + extrasCost + depositAmount;
+
       final userRef = FirebaseFirestore.instance.collection('users').doc(authProvider.user!.uid);
       final boatRef = FirebaseFirestore.instance.collection('boats').doc(widget.boat.id);
 
@@ -270,10 +295,10 @@ class _BookingPageState extends State<BookingPage> {
         returnDate: _returnDate!,
         catering: _catering,
         captain: _captain,
-        totalPrice: _totalPrice,
-        depositAmount: _depositAmount,
-        rentalCost: _subtotalAlquiler,
-        extrasCost: _subtotalExtras,
+        totalPrice: totalPrice,
+        depositAmount: depositAmount,
+        rentalCost: rentalCost,
+        extrasCost: extrasCost,
       );
 
       final user = authProvider.user!;
@@ -312,16 +337,12 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
-  String _formatMonthTitle(DateTime date) {
-    return DateFormat.yMMMM('es_ES').format(date);
-  }
+  String _formatMonthTitle(DateTime date) => DateFormat.yMMMM('es_ES').format(date);
 
   Widget _buildBoatHeaderCard() {
     const themeColor = Color(0xFF0D233D);
     final imagePath = widget.boat.images.isNotEmpty
-        ? (widget.boat.images[0].contains('assets/')
-        ? widget.boat.images[0]
-        : 'assets/images/boats/${widget.boat.images[0]}')
+        ? (widget.boat.images[0].contains('assets/') ? widget.boat.images[0] : 'assets/images/boats/${widget.boat.images[0]}')
         : null;
 
     return Container(
@@ -329,33 +350,19 @@ class _BookingPageState extends State<BookingPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
-            ),
+            borderRadius: const BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20)),
             child: Container(
               width: double.infinity,
               height: 180,
               color: Colors.grey[200],
               child: imagePath != null
-                  ? Image.asset(
-                imagePath,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
-              )
+                  ? Image.asset(imagePath, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Icon(Icons.directions_boat, size: 50, color: Colors.grey))
                   : const Icon(Icons.directions_boat, size: 50, color: Colors.grey),
             ),
           ),
@@ -367,57 +374,26 @@ class _BookingPageState extends State<BookingPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Text(
-                        widget.boat.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: themeColor),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Expanded(child: Text(widget.boat.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: themeColor), overflow: TextOverflow.ellipsis)),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          "${widget.boat.pricePerDay.toInt()}€",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: themeColor),
-                        ),
+                        Text("${widget.boat.pricePerDay.toInt()}€", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: themeColor)),
                         const Text("/día", style: TextStyle(color: Colors.grey, fontSize: 10)),
                       ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.badge_outlined, size: 16, color: Colors.grey),
-                    const SizedBox(width: 6),
-                    Text(
-                      "Matrícula: ${widget.boat.id}",
-                      style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
-                    ),
-                  ],
-                ),
+                Row(children: [const Icon(Icons.badge_outlined, size: 16, color: Colors.grey), const SizedBox(width: 6), Text("Matrícula: ${widget.boat.id}", style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w500))]),
+                const SizedBox(height: 4),
+                Row(children: [const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey), const SizedBox(width: 6), Text(widget.boat.portName, style: const TextStyle(color: Colors.grey))]),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-                    const SizedBox(width: 6),
-                    Text(
-                      widget.boat.portName,
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.people_outline, size: 16, color: Colors.grey),
-                    const SizedBox(width: 6),
-                    Text("${widget.boat.capacity} personas", style: const TextStyle(color: Colors.grey)),
+                    const Icon(Icons.people_outline, size: 16, color: Colors.grey), const SizedBox(width: 6), Text("${widget.boat.capacity} personas", style: const TextStyle(color: Colors.grey)),
                     const Spacer(),
-                    const Icon(Icons.card_membership, size: 16, color: Colors.grey),
-                    const SizedBox(width: 6),
-                    Text("Lic: ${widget.boat.requiredLicense}", style: const TextStyle(color: Colors.grey)),
+                    const Icon(Icons.card_membership, size: 16, color: Colors.grey), const SizedBox(width: 6), Text("Lic: ${widget.boat.requiredLicense}", style: const TextStyle(color: Colors.grey)),
                   ],
                 ),
               ],
@@ -447,13 +423,11 @@ class _BookingPageState extends State<BookingPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildBoatHeaderCard(),
-
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text("Selecciona Fechas", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D))),
               ),
               const SizedBox(height: 10),
-
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -462,6 +436,7 @@ class _BookingPageState extends State<BookingPage> {
                 ),
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 child: TableCalendar(
+                  key: ValueKey(boatProvider.bookings.length),
                   firstDay: DateTime.utc(2020, 1, 1),
                   lastDay: DateTime.utc(2030, 12, 31),
                   focusedDay: _focusedDay,
@@ -469,125 +444,90 @@ class _BookingPageState extends State<BookingPage> {
                   availableCalendarFormats: const {CalendarFormat.month: 'Mes'},
                   locale: 'es_ES',
                   startingDayOfWeek: StartingDayOfWeek.monday,
-
-                  enabledDayPredicate: (day) {
-                    if (day.isBefore(DateTime.now().subtract(const Duration(days: 1)))) return false;
-
-                    final occupiedBookings = boatProvider.bookings.where((b) =>
-                    b.boatId == widget.boat.id &&
-                        (b.status == 'confirmed' || b.status == 'pending')
-                    ).toList();
-
-                    for (var booking in occupiedBookings) {
-                      final start = DateTime(booking.pickupDate.year, booking.pickupDate.month, booking.pickupDate.day);
-                      final endWithCleaning = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day).add(const Duration(days: 1));
-
-                      if (!day.isBefore(start) && day.isBefore(endWithCleaning)) {
-                        return false;
-                      }
-                    }
-                    return true;
-                  },
-
-                  selectedDayPredicate: (day) {
-                    return isSameDay(day, _selectedStartDay) || isSameDay(day, _selectedEndDay);
-                  },
-
+                  enabledDayPredicate: (day) => !_isDateOccupied(day, boatProvider),
+                  selectedDayPredicate: (day) => isSameDay(day, _selectedStartDay) || isSameDay(day, _selectedEndDay),
                   onDaySelected: (selectedDay, focusedDay) {
                     setState(() {
                       _focusedDay = focusedDay;
-
                       if (_selectedStartDay == null) {
                         _selectedStartDay = selectedDay;
                         _selectedEndDay = null;
                         _pickupDate = DateTime(selectedDay.year, selectedDay.month, selectedDay.day, 10, 0);
                         _returnDate = null;
-                      }
-                      else {
+                      } else {
                         if (isSameDay(selectedDay, _selectedStartDay)) {
                           _selectedStartDay = null;
                           _selectedEndDay = null;
                           _pickupDate = null;
                           _returnDate = null;
-                        }
-                        else if (selectedDay.isBefore(_selectedStartDay!)) {
+                        } else if (selectedDay.isBefore(_selectedStartDay!)) {
                           _selectedStartDay = selectedDay;
                           _selectedEndDay = null;
                           _pickupDate = DateTime(selectedDay.year, selectedDay.month, selectedDay.day, 10, 0);
                           _returnDate = null;
-                        }
-                        else {
+                        } else {
                           _selectedEndDay = selectedDay;
                           _returnDate = DateTime(selectedDay.year, selectedDay.month, selectedDay.day, 10, 0);
                         }
                       }
                     });
+                    if (_pickupDate != null && _returnDate != null) {
+                      if (!_isRangeValid(_pickupDate!, _returnDate!, boatProvider)) {
+                        _showError("Este rango contiene días ya reservados. Selecciona otras fechas.");
+                        setState(() {
+                          _selectedStartDay = null;
+                          _selectedEndDay = null;
+                          _pickupDate = null;
+                          _returnDate = null;
+                        });
+                        return;
+                      }
+                    }
                     _calculatePrice();
                   },
-
                   calendarBuilders: CalendarBuilders(
                     defaultBuilder: (context, date, _) {
                       final isOccupied = occupiedDays.any((occupied) => isSameDay(occupied, date));
                       final isSelectedStart = isSameDay(date, _selectedStartDay);
                       final isSelectedEnd = isSameDay(date, _selectedEndDay);
                       final isToday = isSameDay(date, DateTime.now());
-
-                      final isInBetween = _selectedStartDay != null && _selectedEndDay != null
-                          && date.isAfter(_selectedStartDay!)
-                          && date.isBefore(_selectedEndDay!);
+                      final isInBetween = _selectedStartDay != null && _selectedEndDay != null && date.isAfter(_selectedStartDay!) && date.isBefore(_selectedEndDay!);
 
                       if (isSelectedStart || isSelectedEnd) {
                         return Container(
                           margin: const EdgeInsets.all(4.0),
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF0D233D),
-                            shape: BoxShape.circle,
-                          ),
+                          decoration: const BoxDecoration(color: Color(0xFF0D233D), shape: BoxShape.circle),
                           child: Text('${date.day}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         );
                       }
-
                       if (isInBetween) {
                         return Container(
                           margin: const EdgeInsets.all(4.0),
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0D233D).withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
+                          decoration: BoxDecoration(color: const Color(0xFF0D233D).withValues(alpha: 0.15), shape: BoxShape.circle),
                           child: Text('${date.day}', style: const TextStyle(color: Color(0xFF0D233D), fontWeight: FontWeight.bold)),
                         );
                       }
-
                       if (isToday) {
                         return Container(
                           margin: const EdgeInsets.all(4.0),
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF36A98C),
-                            shape: BoxShape.circle,
-                          ),
+                          decoration: const BoxDecoration(color: Color(0xFF36A98C), shape: BoxShape.circle),
                           child: Text('${date.day}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         );
                       }
-
                       if (isOccupied) {
                         return Container(
                           margin: const EdgeInsets.all(4.0),
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFE0E0E0),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text('${date.day}', style: const TextStyle(color: Color(0xFF757575))),
+                          decoration: const BoxDecoration(color: Color(0xFFE0E0E0), shape: BoxShape.circle),
+                          child: Text('${date.day}', style: const TextStyle(color: Color(0xFF757575), decoration: TextDecoration.lineThrough)),
                         );
                       }
-
                       return null;
                     },
                   ),
-
                   headerStyle: HeaderStyle(
                     formatButtonVisible: false,
                     titleCentered: true,
@@ -595,9 +535,7 @@ class _BookingPageState extends State<BookingPage> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 20),
-
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Row(
@@ -607,9 +545,7 @@ class _BookingPageState extends State<BookingPage> {
                         onPressed: () => _selectTime(context, true),
                         icon: const Icon(Icons.access_time, color: Colors.white),
                         label: Text(
-                          _pickupDate != null
-                              ? "Recogida: ${_formatTime(_pickupDate!)}"
-                              : "Hora Recogida",
+                          _pickupDate != null ? "Recogida: ${_formatTime(_pickupDate!)}" : "Hora Recogida",
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                         style: ElevatedButton.styleFrom(
@@ -627,9 +563,7 @@ class _BookingPageState extends State<BookingPage> {
                         onPressed: () => _selectTime(context, false),
                         icon: const Icon(Icons.access_time, color: Colors.white),
                         label: Text(
-                          _returnDate != null
-                              ? "Devolución: ${_formatTime(_returnDate!)}"
-                              : "Hora Devolución",
+                          _returnDate != null ? "Devolución: ${_formatTime(_returnDate!)}" : "Hora Devolución",
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                         style: ElevatedButton.styleFrom(
@@ -644,15 +578,15 @@ class _BookingPageState extends State<BookingPage> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 20),
-
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text("Servicios Adicionales", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D))),
+                child: Text(
+                  "Servicios Adicionales",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)),
+                ),
               ),
               const SizedBox(height: 10),
-
               SwitchListTile(
                 title: Text("Alquilar patrón (+${_priceCaptainPerDay.toStringAsFixed(0)}€/día)", style: const TextStyle(fontWeight: FontWeight.w500)),
                 subtitle: const Text("Se cobra proporcionalmente a los días"),
@@ -674,7 +608,6 @@ class _BookingPageState extends State<BookingPage> {
                 },
               ),
               const SizedBox(height: 30),
-
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -703,9 +636,7 @@ class _BookingPageState extends State<BookingPage> {
                           Text("+ ${_subtotalExtras.toStringAsFixed(2)} €", style: const TextStyle(fontSize: 14)),
                         ],
                       ),
-
                     const Divider(height: 20, color: Color(0xFFBDBDBD)),
-
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -742,12 +673,13 @@ class _BookingPageState extends State<BookingPage> {
                 ),
               ),
               const SizedBox(height: 30),
-
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: PrimaryButton(
                   text: _isLoading ? "Procesando..." : "Confirmar reserva",
-                  onPressed: _isLoading ? () {} : () => _validateLicenseAndSubmit(),
+                  onPressed: (_pickupDate == null || _returnDate == null || _isLoading) ? null : () {
+                    _validateLicenseAndSubmit();
+                  },
                 ),
               ),
               const SizedBox(height: 20),
@@ -762,19 +694,13 @@ class _BookingPageState extends State<BookingPage> {
     if (_pickupDate != null && _returnDate != null) {
       final diff = _returnDate!.difference(_pickupDate!);
       final hours = diff.inHours;
-      if (hours < 24) {
-        return "$hours horas";
-      } else {
-        final days = hours ~/ 24;
-        final remainingHours = hours % 24;
-        if (remainingHours == 0) return "$days días";
-        return "$days días y $remainingHours horas";
-      }
+      if (hours < 24) return "$hours horas";
+      final days = hours ~/ 24;
+      final remainingHours = hours % 24;
+      return remainingHours == 0 ? "$days días" : "$days días y $remainingHours horas";
     }
     return "0 horas";
   }
 
-  String _formatTime(DateTime date) {
-    return "${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}";
-  }
+  String _formatTime(DateTime date) => "${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}";
 }
