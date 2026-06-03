@@ -53,8 +53,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     final boatProvider = context.watch<BoatProvider>();
     final filteredBoats = boatProvider.filteredBoats;
 
+    // CORREGIDO: Se evalúa por la fecha de recogida (pickupDate) al no existir .date
     final selectedDayBookings = boatProvider.bookings.where((b) {
-      return isSameDay(b.date, _selectedDay);
+      return isSameDay(b.pickupDate, _selectedDay);
     }).toList();
 
     return Scaffold(
@@ -274,7 +275,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           ),
         ),
         eventLoader: (day) {
-          return provider.bookings.where((b) => isSameDay(b.date, day)).toList();
+          // CORREGIDO: Se evalúa por pickupDate al no existir .date
+          return provider.bookings.where((b) => isSameDay(b.pickupDate, day)).toList();
         },
       ),
     );
@@ -294,7 +296,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           ),
           const SizedBox(height: 8),
           ...bookings.map((booking) {
-            final boat = provider.getBoatById(booking.boatId);
+            // CORREGIDO: Se pasa booking.boatId.id en lugar del DocumentReference completo
+            final boat = provider.getBoatById(booking.boatId.id);
             return Card(
               elevation: 0,
               color: const Color(0xFFE8F0FE),
@@ -308,9 +311,10 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                 title: Text(boat?.name ?? "Cargando barco...",
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: FutureBuilder<DocumentSnapshot>(
+                  // CORREGIDO: Se pasa booking.userId.id
                   future: FirebaseFirestore.instance
                       .collection('users')
-                      .doc(booking.userId)
+                      .doc(booking.userId.id)
                       .get(),
                   builder: (context, snapshot) {
                     String cliente = "Cargando...";
@@ -324,8 +328,9 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
                         cliente = userData['email'] ?? 'Usuario';
                       }
                     }
+                    // CORREGIDO: Se muestra booking.boatId.id
                     return Text(
-                        "Cliente: $cliente\nMatrícula: ${booking.boatId}");
+                        "Cliente: $cliente\nMatrícula: ${booking.boatId.id}");
                   },
                 ),
                 trailing:

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boat_model.dart';
 import '../models/booking_model.dart';
 
@@ -13,13 +14,16 @@ class BoatProvider extends ChangeNotifier {
 
   String _searchQuery = "";
   String _selectedCategory = "Todos";
+  final List<String> _hiddenBoatIds = [];
 
   BoatProvider() {
+    _loadHiddenBoats();
     fetchBoats();
   }
 
   String get selectedCategory => _selectedCategory;
   List<Booking> get bookings => _bookings;
+  List<String> get hiddenBoatIds => _hiddenBoatIds;
 
   List<Boat> get filteredBoats {
     List<Boat> result = boats;
@@ -43,6 +47,21 @@ class BoatProvider extends ChangeNotifier {
     return result;
   }
 
+  Future<void> _loadHiddenBoats() async {
+    final prefs = await SharedPreferences.getInstance();
+    final List<String>? savedHiddenIds = prefs.getStringList('hidden_boats_keys');
+    if (savedHiddenIds != null) {
+      _hiddenBoatIds.clear();
+      _hiddenBoatIds.addAll(savedHiddenIds);
+      notifyListeners();
+    }
+  }
+
+  Future<void> _saveHiddenBoats() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('hidden_boats_keys', _hiddenBoatIds);
+  }
+
   void setSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
@@ -53,6 +72,15 @@ class BoatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleBoatVisibility(String boatId) {
+    if (_hiddenBoatIds.contains(boatId)) {
+      _hiddenBoatIds.remove(boatId);
+    } else {
+      _hiddenBoatIds.add(boatId);
+    }
+    _saveHiddenBoats();
+    notifyListeners();
+  }
 
   void clearSensitiveData() {
     _bookings = [];
@@ -64,12 +92,10 @@ class BoatProvider extends ChangeNotifier {
   Future<void> fetchBoats() async {
     try {
       isLoading = true;
-
       notifyListeners();
 
       final boatSnapshot = await _firestore.collection('boats').get();
       boats = boatSnapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
-
 
       try {
         final bookingSnapshot = await _firestore.collection('bookings').get();
@@ -91,8 +117,8 @@ class BoatProvider extends ChangeNotifier {
 
   List<DateTime> getOccupiedDatesForBoat(String boatId) {
     return _bookings
-        .where((b) => b.boatId.contains(boatId) && b.status == 'confirmed')
-        .map((b) => DateTime(b.date.year, b.date.month, b.date.day))
+        .where((b) => b.boatId.id == boatId && b.status == 'confirmed')
+        .map((b) => DateTime(b.pickupDate.year, b.pickupDate.month, b.pickupDate.day))
         .toList();
   }
 
@@ -110,6 +136,67 @@ class BoatProvider extends ChangeNotifier {
       });
     } catch (e) {
       await fetchBoats();
+      rethrow;
+    }
+  }
+
+  // CORREGIDO: Eliminada la asignación directa inline.
+  // Primero se actualiza la persistencia en Firestore y luego se sincroniza con fetchBoats().
+  Future<void> approveBooking(String bookingId) async {
+    try {
+      await _firestore.collection('bookings').doc(bookingId).update({
+        'status': 'confirmed',
+      });
+      await fetchBoats(); // Sincroniza y actualiza la UI automáticamente con notifyListeners integrado
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // CORREGIDO: Sigue la misma estructura limpia y sin mutabilidad forzada.
+  Future<void> rejectBooking(String bookingId) async {
+    try {
+      await _firestore.collection('bookings').doc(bookingId).update({
+        'status': 'rejected',
+      });
+      await fetchBoats(); // Sincroniza y actualiza la UI
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<void> createBooking({
+    required DocumentReference boatId,
+    required DocumentReference userId,
+    required DateTime pickupDate,
+    required DateTime returnDate,
+    required bool catering,
+    required bool captain,
+    required double totalPrice,
+    required double depositAmount,
+    required double rentalCost,
+    required double extrasCost,
+  }) async {
+    try {
+      final newDoc = _firestore.collection('bookings').doc();
+      final bookingData = {
+        'boatId': boatId,
+        'userId': userId,
+        'pickupDate': Timestamp.fromDate(pickupDate),
+        'returnDate': Timestamp.fromDate(returnDate),
+        'catering': catering,
+        'captain': captain,
+        'totalPrice': totalPrice,
+        'depositAmount': depositAmount,
+        'rentalCost': rentalCost,
+        'extrasCost': extrasCost,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+
+      await newDoc.set(bookingData);
+      await fetchBoats();
+    } catch (e) {
       rethrow;
     }
   }
@@ -151,6 +238,8 @@ class BoatProvider extends ChangeNotifier {
     try {
       await _firestore.collection('boats').doc(boatId).delete();
       boats.removeWhere((boat) => boat.id == boatId);
+      _hiddenBoatIds.remove(boatId);
+      _saveHiddenBoats();
       notifyListeners();
     } catch (e) {
       rethrow;
@@ -164,6 +253,7 @@ class BoatProvider extends ChangeNotifier {
       return null;
     }
   }
+
   void resetData() {
     boats = [];
     _bookings = [];
