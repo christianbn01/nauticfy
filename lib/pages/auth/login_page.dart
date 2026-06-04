@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ocean_rent/pages/admin/admin_panel_page.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
@@ -18,6 +19,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  String? _errorMessage;
 
   void _handleNavigation(BuildContext context, AuthProvider authProvider) {
     final user = authProvider.user;
@@ -96,27 +98,80 @@ class _LoginPageState extends State<LoginPage> {
               obscureText: true,
               prefixIcon: Icons.lock_outline,
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: colorScheme.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colorScheme.error.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: colorScheme.error, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: colorScheme.error,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 30),
             authProvider.isLoading
                 ? CircularProgressIndicator(color: colorScheme.primary)
                 : PrimaryButton(
               text: 'Iniciar Sesión',
               onPressed: () async {
+                setState(() => _errorMessage = null);
+
+                final email = _emailController.text.trim();
+                final password = _passwordController.text.trim();
+
+                if (email.isEmpty) {
+                  setState(() => _errorMessage = 'El correo no es válido');
+                  return;
+                }
+
+                final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                if (!emailRegex.hasMatch(email)) {
+                  setState(() => _errorMessage = 'El correo no es válido');
+                  return;
+                }
+
+                if (password.isEmpty) {
+                  setState(() => _errorMessage = 'La contraseña es incorrecta');
+                  return;
+                }
+
                 try {
-                  await authProvider.signIn(
-                      _emailController.text.trim(),
-                      _passwordController.text.trim()
-                  );
+                  await authProvider.signIn(email, password);
                   if (context.mounted) {
                     _handleNavigation(context, authProvider);
                   }
+                } on fb.FirebaseAuthException catch (e) {
+                  if (e.code == 'user-not-found' || e.code == 'invalid-email') {
+                    setState(() => _errorMessage = 'El correo no es válido');
+                  } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+                    setState(() => _errorMessage = 'La contraseña es incorrecta');
+                  } else {
+                    setState(() => _errorMessage = 'El correo no es válido');
+                  }
                 } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text('Error: $e'),
-                          backgroundColor: colorScheme.error),
-                    );
+                  final errorString = e.toString().toLowerCase();
+                  if (errorString.contains('user-not-found') || errorString.contains('invalid-email')) {
+                    setState(() => _errorMessage = 'El correo no es válido');
+                  } else {
+                    setState(() => _errorMessage = 'La contraseña es incorrecta');
                   }
                 }
               },
@@ -143,6 +198,7 @@ class _LoginPageState extends State<LoginPage> {
               onTap: authProvider.isLoading
                   ? null
                   : () async {
+                setState(() => _errorMessage = null);
                 try {
                   await authProvider.signInWithGoogle();
                   if (context.mounted && authProvider.user != null) {
