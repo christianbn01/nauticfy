@@ -6,6 +6,8 @@ import '../../providers/notification_provider.dart';
 import '../../models/notification_model.dart';
 import 'package:intl/intl.dart';
 
+import 'admin_bookings_page.dart';
+
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
 
@@ -160,16 +162,39 @@ class NotificationsPage extends StatelessWidget {
   void _handleNotificationTap(BuildContext context, String docId, Map<String, dynamic> data, DocumentReference userRef, bool isAdmin) {
     context.read<NotificationProvider>().markAsRead(docId, userRef);
 
-    if (!isAdmin) return;
+    if (isAdmin) {
+      final String category = data['category'] ?? data['type'] ?? '';
 
-    final String category = data['category'] ?? data['type'] ?? '';
+      DateTime? targetDate;
+      if (data['pickupDate'] != null) {
+        if (data['pickupDate'] is Timestamp) {
+          targetDate = (data['pickupDate'] as Timestamp).toDate();
+        } else if (data['pickupDate'] is String) {
+          try {
+            targetDate = DateTime.parse(data['pickupDate'] as String);
+          } catch (_) {}
+        }
+      }
 
-    if (category == 'license' || category == 'license_notification') {
-      Navigator.pushNamed(context, '/admin_licenses');
-    } else if (category == 'inventory' || category == 'inventory_notification') {
-      Navigator.pushNamed(context, '/admin_inventory');
-    } else if (category == 'profile' || category == 'profile_notification') {
-      Navigator.pushNamed(context, '/admin_users');
+      if (category == 'booking' || category == 'status') {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AdminBookingsPage(selectedDate: targetDate),
+          ),
+        );
+      } else if (category == 'license' || category == 'license_notification') {
+        Navigator.pushNamed(context, '/admin_licenses');
+      } else if (category == 'inventory' || category == 'inventory_notification') {
+        Navigator.pushNamed(context, '/admin_inventory');
+      } else if (category == 'profile' || category == 'profile_notification') {
+        Navigator.pushNamed(context, '/admin_users');
+      }
+    } else {
+      final String category = data['category'] ?? data['type'] ?? '';
+      if (category == 'status' || category == 'booking') {
+        Navigator.pushNamed(context, '/client_reservations');// No existe todavía
+      }
     }
   }
 }

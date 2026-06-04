@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/boat_model.dart';
 import '../models/booking_model.dart';
+import '../models/notification_model.dart';
+import '../services/notification_service.dart';
 
 class BoatProvider extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -187,6 +189,58 @@ class BoatProvider extends ChangeNotifier {
 
   Future<void> rejectBooking(String id) async {
     await _firestore.collection('bookings').doc(id).update({'status': 'rejected'});
+  }
+
+  Future<void> notifyClientOfStatusChange(String bookingId, String newStatus) async {
+    print('🔔 [DEBUG] notifyClientOfStatusChange llamado para booking: $bookingId, status: $newStatus');
+    try {
+      final doc = await _firestore.collection('bookings').doc(bookingId).get();
+      if (!doc.exists) {
+        print('❌ [DEBUG] Booking no encontrado');
+        return;
+      }
+
+      final Map<String, dynamic> bookingData = doc.data()!;
+      final userRef = bookingData['userId'] as DocumentReference;
+      final boatRef = bookingData['boatId'] as DocumentReference;
+
+      final boatSnap = await boatRef.get();
+      final Map<String, dynamic>? boatMap = boatSnap.data() as Map<String, dynamic>?;
+      final String boatName = boatMap?['name']?.toString() ?? 'tu embarcación';
+
+      final adminRef = _firestore.collection('admins').doc('system');
+      final bookingRef = _firestore.collection('bookings').doc(bookingId);
+
+      final notification = BookingStatusNotification(
+        boatName: boatName,
+        status: newStatus == 'confirmed' ? 'aprobada' : 'denegada',
+        sender: adminRef,
+        userRef: userRef,
+        relatedDoc: bookingRef,
+      );
+
+      print('🔔 [DEBUG] Creando documento en notifications con recipients_id: [${userRef.path}]');
+      final docRef = await _firestore.collection('notifications').add(notification.toMap());
+      print('✅ [DEBUG] Documento creado: notifications/${docRef.id}');
+      print('📄 [DEBUG] relatedDoc: ${bookingRef.path}');
+
+      // Push opcional
+      final userSnap = await userRef.get();
+      final Map<String, dynamic>? userMap = userSnap.data() as Map<String, dynamic>?;
+      final String? token = userMap?['fcm_token']?.toString();
+
+      if (token != null && token.isNotEmpty) {
+        await NotificationService().sendPushV1(
+          token,
+          'Reserva ${newStatus == 'confirmed' ? 'Confirmada' : 'Actualizada'}',
+          'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
+        );
+        print('✅ [DEBUG] Push enviado');
+      }
+    } catch (e, stack) {
+      print('❌ [DEBUG] Error en notifyClientOfStatusChange: $e');
+      print(stack);
+    }
   }
 
   Future<void> updateBoatStatus(String boatId, bool newStatus) async {

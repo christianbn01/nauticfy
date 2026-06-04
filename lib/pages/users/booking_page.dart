@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
+import '../../models/notification_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/boat_model.dart';
-import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/custom_time_picker.dart';
 import '../../core/config/license_hierarchy.dart';
@@ -196,24 +197,30 @@ class _BookingPageState extends State<BookingPage> {
     final userData = userDoc.data() as Map<String, dynamic>;
     final licenseData = userData['nautical_license'] as Map<String, dynamic>?;
 
+   
     if (_captain) {
       await _submitBooking();
       return;
     }
 
+    final requiredLicense = widget.boat.requiredLicense.trim().toLowerCase();
+    if (requiredLicense == 'sin licencia' || requiredLicense == 'n/a' || requiredLicense == 'none' || requiredLicense == '') {
+      await _submitBooking();
+      return;
+    }
+
+    // 3. Si el barco SÍ requiere licencia, validar al usuario
     if (licenseData == null || licenseData['status'] != 'accepted') {
       await _showLicenseWarningDialog(requireCaptain: true);
       return;
     }
 
     final userLicenseType = licenseData['license_type'] as String?;
-    final requiredLicense = widget.boat.requiredLicense;
-
     final userLevel = LicenseHierarchy.getLevel(userLicenseType);
-    final requiredLevel = LicenseHierarchy.getLevel(requiredLicense);
+    final requiredLevel = LicenseHierarchy.getLevel(widget.boat.requiredLicense);
 
     if (userLevel < requiredLevel) {
-      await _showLicenseWarningDialog(requireCaptain: false);
+      await _showLicenseWarningDialog(requireCaptain: true);
       return;
     }
 
@@ -269,8 +276,6 @@ class _BookingPageState extends State<BookingPage> {
       return;
     }
 
-    final notificationProv = context.read<NotificationProvider>();
-
     setState(() => _isLoading = true);
 
     try {
@@ -301,17 +306,19 @@ class _BookingPageState extends State<BookingPage> {
         extrasCost: extrasCost,
       );
 
-      final user = authProvider.user!;
-      final fullName = "${user.firstName} ${user.lastName}".trim();
+      final notificationService = NotificationService();
+      final List<DocumentReference> adminRefs = await notificationService.getAdminRefs();
 
-      await notificationProv.sendNewBookingNotificationToAdmins(
-        userId: user.uid,
-        userName: fullName,
-        boatId: widget.boat.id,
+      final notification = BookingRequestNotification(
         boatName: widget.boat.name,
-        pickupDate: _pickupDate!,
-        returnDate: _returnDate!,
+        customerName: "${authProvider.user!.firstName} ${authProvider.user!.lastName}",
+        sender: userRef,
+        adminRefs: adminRefs,
+        boatRef: boatRef,
+        pickupDate: _pickupDate!, // ← Se guarda en Firestore para filtrar después
       );
+
+      await notificationService.sendNotification(notification);
 
       if (!mounted) return;
 

@@ -66,7 +66,11 @@ class MyApp extends StatelessWidget {
         '/admin_inventory': (context) => const AdminInventoryPage(),
         '/admin_users': (context) => const AdminUserListPage(),
         '/admin_licenses': (context) => const AdminUserLicensesPage(),
-        '/admin_bookings' : (context) => const AdminBookingsPage(),
+        '/admin_bookings': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+          final selectedDate = args?['selectedDate'] as DateTime?;
+          return AdminBookingsPage(selectedDate: selectedDate);
+        },
         '/edit': (context) => const AdminBoatEditPage(),
 
         //Rutas generales
