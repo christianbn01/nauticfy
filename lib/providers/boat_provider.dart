@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/boat_model.dart';
@@ -105,9 +106,14 @@ class BoatProvider extends ChangeNotifier {
     final boatId = boatRef.id;
     return _bookings
         .where((b) => b.boatId.id == boatId && (b.status == 'confirmed' || b.status == 'pending'))
-        .map((b) => {
-      'start': b.pickupDate,
-      'end': b.returnDate.add(const Duration(hours: horasLimpieza))
+        .map((b) {
+      final isConfirmed = b.status == 'confirmed';
+      final cleaningEnd = b.returnDate.add(isConfirmed ? const Duration(hours: 24) : Duration.zero);
+
+      return {
+        'start': b.pickupDate,
+        'end': cleaningEnd,
+      };
     })
         .toList();
   }
@@ -146,7 +152,7 @@ class BoatProvider extends ChangeNotifier {
       final existingEnd = endTs.toDate().add(const Duration(hours: horasLimpieza));
 
       if (pickupDate.isBefore(existingEnd) && returnDate.isAfter(existingStart)) {
-        throw Exception("Horario no disponible. Alguien reservó antes que tú.");
+        throw Exception("Horario no disponible. Intente reservar otra hora.");
       }
     }
 
@@ -224,18 +230,41 @@ class BoatProvider extends ChangeNotifier {
       print('✅ [DEBUG] Documento creado: notifications/${docRef.id}');
       print('📄 [DEBUG] relatedDoc: ${bookingRef.path}');
 
-      // Push opcional
       final userSnap = await userRef.get();
       final Map<String, dynamic>? userMap = userSnap.data() as Map<String, dynamic>?;
       final String? token = userMap?['fcm_token']?.toString();
 
       if (token != null && token.isNotEmpty) {
+        final Map<String, dynamic> pushData = {
+          'type': 'booking_status',
+          'bookingId': bookingId,
+          'status': newStatus,
+        };
+
+
+        if (newStatus == 'confirmed') {
+          final pickupDate = bookingData['pickupDate'];
+
+          String pickupDateIso;
+          if (pickupDate is Timestamp) {
+            pickupDateIso = pickupDate.toDate().toIso8601String();
+          } else if (pickupDate is DateTime) {
+            pickupDateIso = pickupDate.toIso8601String();
+          } else {
+            pickupDateIso = pickupDate.toString();
+          }
+          pushData['action'] = 'schedule_reminder';
+          pushData['pickupDate'] = pickupDateIso;
+          pushData['bookingId'] = bookingId;
+        }
+
         await NotificationService().sendPushV1(
           token,
           'Reserva ${newStatus == 'confirmed' ? 'Confirmada' : 'Actualizada'}',
           'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
+          data: pushData,
         );
-        print('✅ [DEBUG] Push enviado');
+        if (kDebugMode) print('✅ [DEBUG] Push enviado con datos: $pushData');
       }
     } catch (e, stack) {
       print('❌ [DEBUG] Error en notifyClientOfStatusChange: $e');

@@ -343,13 +343,15 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
                   child: Builder(
                     builder: (context) {
-                      double displayExtras = booking.extrasCost;
-                      if (displayExtras == 0 && (booking.captain || booking.catering)) {
-                        final days = booking.returnDate.difference(booking.pickupDate).inHours / 24.0;
-                        if (booking.captain) displayExtras += days * 80.0;
-                        if (booking.catering) displayExtras += days * 45.0;
-                      }
-                      final displayTotal = booking.rentalCost + displayExtras + booking.depositAmount;
+                      final durationHours = booking.returnDate.difference(booking.pickupDate).inHours.toDouble();
+
+                      final extrasMultiplier = (durationHours / 24.0).ceilToDouble().clamp(1.0, double.infinity);
+
+                      double captainCost = booking.captain ? (extrasMultiplier * 80.0) : 0.0;
+                      double cateringCost = booking.catering ? (extrasMultiplier * 45.0) : 0.0;
+                      double displayExtras = captainCost + cateringCost;
+
+                      double displayTotal = booking.rentalCost + displayExtras + booking.depositAmount;
 
                       return Column(
                         children: [
@@ -457,19 +459,35 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
       });
 
       if (mounted) {
-        _showQuickFeedback(
-          newStatus == 'confirmed' ? "Reserva Aceptada" : "Reserva Denegada",
-          newStatus == 'confirmed' ? "Confirmada correctamente." : "Denegada.",
-          newStatus == 'confirmed' ? const Color(0xFF26A98C) : Colors.red,
-          newStatus == 'confirmed' ? Icons.check_circle : Icons.cancel,
-        );
-      }
+        String title;
+        String message;
+        Color color;
+        IconData icon;
 
+        if (newStatus == 'confirmed') {
+          title = "Reserva Aceptada";
+          message = "Confirmada correctamente.";
+          color = const Color(0xFF26A98C);
+          icon = Icons.check_circle;
+        } else if (newStatus == 'rejected') {
+          title = "Reserva Denegada";
+          message = "Denegada.";
+          color = Colors.red;
+          icon = Icons.cancel;
+        } else {
+          title = "Reserva Pendiente";
+          message = "Vuelta a estado pendiente.";
+          color = Colors.orange;
+          icon = Icons.hourglass_empty;
+        }
+
+        _showQuickFeedback(title, message, color, icon);
+      }
       if (newStatus == 'confirmed' || newStatus == 'rejected') {
         unawaited(
           context.read<BoatProvider>().notifyClientOfStatusChange(id, newStatus)
               .then((_) => debugPrint('✅ Push enviado'))
-              .catchError((e) => debugPrint('⚠️ Push falló: $e')),
+              .catchError((e) => debugPrint('️ Push falló: $e')),
         );
       }
     } catch (e) {

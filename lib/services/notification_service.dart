@@ -53,6 +53,16 @@ class NotificationService {
             message.notification!.body ?? '',
           );
         }
+
+        if (message.data['action'] == 'schedule_reminder') {
+          try {
+            final pickupDate = DateTime.parse(message.data['pickupDate'] as String);
+            final bookingId = message.data['bookingId'] as String;
+            schedulePickupReminder(pickupDate, bookingId);
+          } catch (e) {
+            if (kDebugMode) print('⚠️ Error al programar recordatorio: $e');
+          }
+        }
       });
     }
   }
@@ -72,9 +82,9 @@ class NotificationService {
         ),
         content: const Text(
           'Activa las notificaciones para recibir:\n\n'
-              '• ✅ Confirmación inmediata de tus reservas\n'
-              '•  Recordatorio 24h antes de la recogida\n'
-              '• 🔄 Actualizaciones de estado en tiempo real\n\n'
+              '• Confirmación inmediata de tus reservas\n'
+              '• Recordatorio 24h antes de la recogida\n'
+              '• Actualizaciones de estado en tiempo real\n\n'
               'Puedes desactivarlas cuando quieras en Ajustes.',
           style: TextStyle(height: 1.4),
         ),
@@ -114,7 +124,12 @@ class NotificationService {
     }
   }
 
-  Future<void> sendPushV1(String fcmToken, String title, String body) async {
+  Future<void> sendPushV1(
+      String fcmToken,
+      String title,
+      String body, {
+        Map<String, dynamic>? data,
+      }) async {
     try {
       final String jsonContent = await rootBundle.loadString('assets/oceanrent-bb6e8-c5ccd3bb2f2b.json');
       final Map<String, dynamic> credsMap = jsonDecode(jsonContent);
@@ -128,18 +143,22 @@ class NotificationService {
       );
 
       final url = Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send');
+
+      final payload = {
+        'message': {
+          'token': fcmToken,
+          'notification': {'title': title, 'body': body},
+          if (data != null) 'data': data,
+        },
+      };
+
       final response = await http.post(
         url,
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${client.credentials.accessToken.data}',
         },
-        body: jsonEncode({
-          'message': {
-            'token': fcmToken,
-            'notification': {'title': title, 'body': body},
-          },
-        }),
+        body: jsonEncode(payload),
       );
 
       client.close();
@@ -155,27 +174,84 @@ class NotificationService {
   }
 
   Future<void> schedulePickupReminder(DateTime pickupDate, String bookingId) async {
-    final reminderTime = pickupDate.subtract(const Duration(hours: 24));
-    if (reminderTime.isBefore(DateTime.now())) return;
+    if (kDebugMode) print('🔔 [DEBUG] schedulePickupReminder llamado');
+    if (kDebugMode) print('   - pickupDate: $pickupDate');
+    if (kDebugMode) print('   - bookingId: $bookingId');
 
-    final tzTime = tz.TZDateTime.from(reminderTime, tz.local);
+    final reminderTime = pickupDate.subtract(const Duration(hours: 24));
+    if (kDebugMode) print('   - reminderTime calculado: $reminderTime');
+
+    if (reminderTime.isBefore(DateTime.now())) {
+      if (kDebugMode) print('   ⚠️ reminderTime ya pasó, no se programa');
+      return;
+    }
+
+    try {
+      final tzTime = tz.TZDateTime.from(reminderTime, tz.local);
+      if (kDebugMode) print('   - tzTime: $tzTime');
+      if (kDebugMode) print('   - Llamando a zonedSchedule...');
+
+      // Configuración mejorada del canal de notificaciones
+      const androidDetails = AndroidNotificationDetails(
+        'booking_reminders',
+        'Recordatorios de Reserva',
+        channelDescription: 'Avisos 24h antes de la recogida',
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+        channelShowBadge: true,
+      );
+
+      const details = NotificationDetails(android: androidDetails);
+
+      await _localNotif.zonedSchedule(
+        bookingId.hashCode,
+        'Recordatorio de Reserva',
+        'Tu recogida es mañana a las ${_formatTime(pickupDate)}. ¡Nos vemos en el puerto!',
+        tzTime,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+
+      if (kDebugMode) print('   ✅ Recordatorio programado correctamente');
+    } catch (e, stack) {
+      if (kDebugMode) print('   ❌ Error al programar: $e');
+      if (kDebugMode) print('   Stack: $stack');
+    }
+  }
+  // ✅ MÉTODO TEMPORAL PARA PRUEBAS
+  Future<void> testScheduledNotification() async {
+    final scheduledTime = DateTime.now().add(const Duration(minutes: 1));
+    final tzTime = tz.TZDateTime.from(scheduledTime, tz.local);
+
+    if (kDebugMode) print('🧪 Programando notificación para: $scheduledTime');
+
+    const androidDetails = AndroidNotificationDetails(
+      'booking_reminders',
+      'Recordatorios de Reserva',
+      channelDescription: 'Avisos 24h antes de la recogida',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      channelShowBadge: true,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+
     await _localNotif.zonedSchedule(
-      bookingId.hashCode,
+      888, // ID fijo para pruebas
       'Recordatorio de Reserva',
-      'Tu recogida es mañana a las ${_formatTime(pickupDate)}. ¡Nos vemos en el puerto!',
+      'PRUEBA: Tu recogida es mañana a las 10:00. ¡Nos vemos en el puerto!',
       tzTime,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'booking_reminders',
-          'Recordatorios de Reserva',
-          importance: Importance.high,
-          priority: Priority.high,
-          channelShowBadge: true,
-        ),
-      ),
+      details,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
     );
+
+    if (kDebugMode) print('✅ Notificación programada para dentro de 1 minuto');
   }
 
   void _showLocalNotification(String title, String body) {

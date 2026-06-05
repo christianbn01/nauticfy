@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
@@ -5,6 +6,7 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/boat_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -299,6 +301,18 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
+        ElevatedButton.icon(
+          onPressed: () async {
+            await NotificationService().testScheduledNotification();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('⏰ Notificación programada para dentro de 1 min')),
+              );
+            }
+          },
+          icon: const Icon(Icons.schedule),
+          label: const Text('⏰ Probar en 1 min'),
+        )
       ],
     );
   }
@@ -335,6 +349,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _showTopSnackBar(context, 'Error al actualizar: $e', Colors.red);
       }
     }
+
   }
 
   Future<void> _handleSignOut() async {

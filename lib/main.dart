@@ -14,6 +14,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:ocean_rent/providers/auth_provider.dart';
 import 'package:ocean_rent/providers/boat_provider.dart';
 import 'package:ocean_rent/providers/category_provider.dart';
+import 'package:timezone/data/latest.dart' as tz;
 
 import 'core/config/theme/app_theme.dart';
 import 'package:ocean_rent/pages/users/profile_page.dart';
@@ -28,6 +29,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   await initializeDateFormatting('es_ES', null);
+  tz.initializeTimeZones();
 
   runApp(
     MultiProvider(

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -81,13 +82,16 @@ class _BookingPageState extends State<BookingPage> {
       final daysFraction = diff.inHours / 24.0;
       _subtotalAlquiler = daysFraction * _pricePerDay;
 
+      final extrasMultiplier = (daysFraction).ceilToDouble().clamp(1.0, double.infinity);
+
       double extrasTotal = 0.0;
-      if (_captain) extrasTotal += daysFraction * _priceCaptainPerDay;
-      if (_catering) extrasTotal += daysFraction * _priceCateringPerDay;
+      if (_captain) extrasTotal += extrasMultiplier * _priceCaptainPerDay;
+      if (_catering) extrasTotal += extrasMultiplier * _priceCateringPerDay;
       _subtotalExtras = extrasTotal;
 
       _depositAmount = _pricePerDay * _depositPercentage;
       _totalPrice = _subtotalAlquiler + _subtotalExtras + _depositAmount;
+
       setState(() {});
     } else {
       setState(() {
@@ -111,8 +115,12 @@ class _BookingPageState extends State<BookingPage> {
 
     for (var booking in occupiedBookings) {
       final start = DateTime(booking.pickupDate.year, booking.pickupDate.month, booking.pickupDate.day);
-      final endWithCleaning = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day).add(const Duration(days: 1));
-      if (!targetDay.isBefore(start) && targetDay.isBefore(endWithCleaning)) return true;
+
+      final isConfirmed = booking.status == 'confirmed';
+      final end = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day)
+          .add(isConfirmed ? const Duration(days: 1) : Duration.zero);
+
+      if (!targetDay.isBefore(start) && !targetDay.isAfter(end)) return true;
     }
     return false;
   }
@@ -135,11 +143,15 @@ class _BookingPageState extends State<BookingPage> {
     final occupiedDays = <DateTime>[];
     for (var booking in occupiedBookings) {
       var current = booking.pickupDate;
-      while (current.isBefore(booking.returnDate)) {
+
+      final isConfirmed = booking.status == 'confirmed';
+      final endDay = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day)
+          .add(isConfirmed ? const Duration(days: 1) : Duration.zero);
+
+      while (!current.isAfter(endDay)) {
         occupiedDays.add(DateTime(current.year, current.month, current.day));
         current = current.add(const Duration(days: 1));
       }
-      occupiedDays.add(DateTime(current.year, current.month, current.day));
     }
     return occupiedDays;
   }
@@ -197,7 +209,7 @@ class _BookingPageState extends State<BookingPage> {
     final userData = userDoc.data() as Map<String, dynamic>;
     final licenseData = userData['nautical_license'] as Map<String, dynamic>?;
 
-   
+
     if (_captain) {
       await _submitBooking();
       return;
@@ -242,8 +254,11 @@ class _BookingPageState extends State<BookingPage> {
             TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text("Cancelar")),
             ElevatedButton(
               onPressed: () {
-                setState(() => _captain = true);
                 Navigator.of(context).pop();
+                setState(() {
+                  _captain = true;
+                });
+                _calculatePrice();
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D233D)),
               child: const Text("Aceptar", style: TextStyle(color: Colors.white)),
@@ -283,9 +298,12 @@ class _BookingPageState extends State<BookingPage> {
       final daysFraction = diff.inHours / 24.0;
 
       final rentalCost = daysFraction * _pricePerDay;
+
+      final extrasMultiplier = (daysFraction).ceilToDouble().clamp(1.0, double.infinity);
+
       double extrasCost = 0.0;
-      if (_captain) extrasCost += daysFraction * _priceCaptainPerDay;
-      if (_catering) extrasCost += daysFraction * _priceCateringPerDay;
+      if (_captain) extrasCost += extrasMultiplier * _priceCaptainPerDay;
+      if (_catering) extrasCost += extrasMultiplier * _priceCateringPerDay;
 
       final depositAmount = _pricePerDay * _depositPercentage;
       final totalPrice = rentalCost + extrasCost + depositAmount;
@@ -315,7 +333,7 @@ class _BookingPageState extends State<BookingPage> {
         sender: userRef,
         adminRefs: adminRefs,
         boatRef: boatRef,
-        pickupDate: _pickupDate!, // ← Se guarda en Firestore para filtrar después
+        pickupDate: _pickupDate!,
       );
 
       await notificationService.sendNotification(notification);
