@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,7 +9,7 @@ import '../../models/booking_model.dart';
 
 class AdminBookingsPage extends StatefulWidget {
   final DateTime? selectedDate;
-  final String? expandedBookingId;
+  final String? expandedBookingId; // ✅ Usamos este nombre como pediste
 
   const AdminBookingsPage({super.key, this.selectedDate, this.expandedBookingId});
 
@@ -25,6 +24,7 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
   @override
   void initState() {
     super.initState();
+    // Si viene con un ID expandido (desde notificación), filtramos por pendientes por defecto
     if (widget.expandedBookingId != null) {
       _filterStatus = 'pending';
     }
@@ -229,7 +229,10 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
   Widget _buildDetailedCard(Booking booking) {
     final boatProvider = context.read<BoatProvider>();
     final isPending = booking.status == 'pending';
-    final shouldExpand = widget.expandedBookingId != null && booking.id == widget.expandedBookingId;
+
+    // ✅ Lógica de expansión usando el parámetro correcto
+    final shouldExpand = isPending || (widget.expandedBookingId != null && booking.id == widget.expandedBookingId);
+
     final boat = boatProvider.getBoatById(booking.boatId.id);
 
     return Card(
@@ -336,6 +339,8 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(boat?.name ?? "N/A", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)), Text("Mat: ${boat?.id ?? 'N/A'}", style: const TextStyle(fontSize: 13, color: Colors.grey))]),
                 ),
                 const Divider(height: 20, thickness: 1, color: Colors.grey),
+
+
                 const Text("💰 Desglose de Precios:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 Container(
                   margin: const EdgeInsets.only(top: 8),
@@ -344,30 +349,49 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                   child: Builder(
                     builder: (context) {
                       final durationHours = booking.returnDate.difference(booking.pickupDate).inHours.toDouble();
+                      final days = (durationHours / 24.0).ceilToDouble().clamp(1.0, double.infinity);
 
-                      final extrasMultiplier = (durationHours / 24.0).ceilToDouble().clamp(1.0, double.infinity);
+                      double displayExtras = booking.extrasCost;
+                      if (displayExtras == 0 && (booking.captain || booking.catering)) {
+                        if (booking.captain) displayExtras += days * 80.0;
+                        if (booking.catering) displayExtras += days * 45.0;
+                      }
 
-                      double captainCost = booking.captain ? (extrasMultiplier * 80.0) : 0.0;
-                      double cateringCost = booking.catering ? (extrasMultiplier * 45.0) : 0.0;
-                      double displayExtras = captainCost + cateringCost;
+                      double depositToShow = booking.depositAmount;
+                      if (depositToShow == 0 || depositToShow < 0) {
+                        // Asumimos que la fianza es el 20% del precio por día del barco actual
+                        depositToShow = boat?.pricePerDay != null ? boat!.pricePerDay * 0.20 : 0.0;
+                      }
 
-                      double displayTotal = booking.rentalCost + displayExtras + booking.depositAmount;
+                      // 4. TOTAL: Alquiler + Extras + FIANZA CALCULADA
+                      final displayTotal = booking.rentalCost + displayExtras + depositToShow;
 
                       return Column(
                         children: [
                           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_buildDetailBox("Recogida", _formatDateTime(booking.pickupDate)), const Icon(Icons.arrow_forward, size: 16, color: Colors.grey), _buildDetailBox("Devolución", _formatDateTime(booking.returnDate))]),
                           const Divider(height: 16, color: Colors.grey),
+
                           _buildPriceRow("Alquiler Barco", "${booking.rentalCost.toStringAsFixed(2)} €"),
-                          if (booking.captain || booking.catering) _buildPriceRow("Extras (${booking.captain ? 'Capitán' : ''}${booking.captain && booking.catering ? ' + ' : ''}${booking.catering ? 'Catering' : ''})", "+ ${displayExtras.toStringAsFixed(2)} €")
-                          else _buildPriceRow("Extras", "Ninguno", isBold: false),
-                          _buildPriceRow("Fianza/Depósito", "+ ${booking.depositAmount.toStringAsFixed(2)} €"),
+
+                          if (displayExtras > 0)
+                            _buildPriceRow("Extras (Capitán/Catering)", "+ ${displayExtras.toStringAsFixed(2)} €")
+                          else
+                            _buildPriceRow("Extras", "Ninguno", isBold: false),
+
+                          _buildPriceRow("Fianza/Depósito (20%)", "+ ${depositToShow.toStringAsFixed(2)} €"),
+
                           const Divider(height: 16, color: Colors.grey),
-                          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text("TOTAL", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)), Text("${displayTotal.toStringAsFixed(2)} €", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)))]),
+
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                            const Text("TOTAL PAGADO", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                            Text("${displayTotal.toStringAsFixed(2)} €", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D233D)))
+                          ]),
                         ],
                       );
                     },
                   ),
                 ),
+
                 if (isPending) ...[
                   const SizedBox(height: 20),
                   Row(
@@ -453,10 +477,8 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
     setState(() {});
 
     try {
-      await FirebaseFirestore.instance.collection('bookings').doc(id).update({
-        'status': newStatus,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      final provider = context.read<BoatProvider>();
+      await provider.setBookingStatus(id, newStatus);
 
       if (mounted) {
         String title;
@@ -486,7 +508,7 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
 
       if (newStatus == 'confirmed' || newStatus == 'rejected') {
         unawaited(
-          context.read<BoatProvider>().notifyClientOfStatusChange(id, newStatus)
+          provider.notifyClientOfStatusChange(id, newStatus)
               .then((_) => debugPrint('Push sent'))
               .catchError((e) => debugPrint('Push failed: $e')),
         );

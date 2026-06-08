@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/booking_model.dart';
 import 'widgets/boat_admin_card.dart';
+import 'admin_bookings_page.dart';
 
 class AdminInventoryPage extends StatefulWidget {
   const AdminInventoryPage({super.key});
@@ -27,6 +29,12 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     super.initState();
     _selectedDay = _focusedDay;
 
+    // ✅ Escuchar clics en notificaciones mientras la app está en segundo plano
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationClick);
+
+    // ✅ Comprobar si la app se abrió desde una notificación estando cerrada
+    _checkInitialMessage();
+
     _scrollController.addListener(() {
       if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
         if (_isFabVisible) setState(() => _isFabVisible = false);
@@ -42,6 +50,38 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     });
   }
 
+  Future<void> _checkInitialMessage() async {
+    final RemoteMessage? initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    if (initialMessage != null) {
+      _handleNotificationClick(initialMessage);
+    }
+  }
+
+  void _handleNotificationClick(RemoteMessage message) {
+    if (message.data['type'] == 'new_booking' || message.data['category'] == 'booking_request') {
+      final String? pickupDateStr = message.data['pickupDate'];
+      final String? bookingId = message.data['bookingId'];
+
+      if (pickupDateStr != null && bookingId != null) {
+        try {
+          final DateTime pickupDate = DateTime.parse(pickupDateStr);
+
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => AdminBookingsPage(
+                selectedDate: pickupDate,
+                expandedBookingId: bookingId,
+              ),
+            ),
+          );
+        } catch (e) {
+          debugPrint("Error navigating from notification: $e");
+        }
+      }
+    }
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -52,11 +92,6 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
   Widget build(BuildContext context) {
     final boatProvider = context.watch<BoatProvider>();
     final filteredBoats = boatProvider.filteredBoats;
-
-    // CORREGIDO: Se evalúa por la fecha de recogida (pickupDate) al no existir .date
-    final selectedDayBookings = boatProvider.bookings.where((b) {
-      return isSameDay(b.pickupDate, _selectedDay);
-    }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -115,8 +150,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
             _buildSearch(context),
             _buildCategoryFilters(boatProvider),
             _buildGlobalCalendar(boatProvider),
-            if (selectedDayBookings.isNotEmpty)
-              _buildSelectedBookingsList(boatProvider, selectedDayBookings),
+            _buildSelectedBookingsSummary(boatProvider),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Align(
@@ -228,6 +262,8 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         ],
       ),
       child: TableCalendar(
+        key: ValueKey(provider.bookings.length + provider.bookings.hashCode),
+
         locale: 'es_ES',
         firstDay: DateTime.utc(2024, 1, 1),
         lastDay: DateTime.utc(2030, 12, 31),
@@ -240,9 +276,21 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
         startingDayOfWeek: StartingDayOfWeek.monday,
         selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
         onDaySelected: (selectedDay, focusedDay) {
+          final isAlreadySelected = isSameDay(_selectedDay, selectedDay);
+
           setState(() {
-            _selectedDay = selectedDay;
             _focusedDay = focusedDay;
+
+            if (isAlreadySelected) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AdminBookingsPage(selectedDate: selectedDay),
+                ),
+              );
+            } else {
+              _selectedDay = selectedDay;
+            }
           });
         },
         onFormatChanged: (format) {
@@ -260,89 +308,147 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
           ),
           formatButtonTextStyle: TextStyle(color: Colors.white, fontSize: 12),
         ),
-        calendarStyle: const CalendarStyle(
-          todayDecoration: BoxDecoration(
-            color: Color(0xFF36A98C),
-            shape: BoxShape.circle,
-          ),
-          selectedDecoration: BoxDecoration(
-            color: Color(0xFF0D233D),
-            shape: BoxShape.circle,
-          ),
-          markerDecoration: BoxDecoration(
-            color: Color(0xFFEB4E3D),
-            shape: BoxShape.circle,
-          ),
+        calendarBuilders: CalendarBuilders(
+          defaultBuilder: (context, date, _) {
+            final bookingsForDay = _getBookingsForDate(provider, date);
+            final hasConfirmed = bookingsForDay.any((b) => b.status == 'confirmed');
+            final hasPending = bookingsForDay.any((b) => b.status == 'pending');
+            final isSelected = isSameDay(_selectedDay, date);
+            final isToday = isSameDay(DateTime.now(), date);
+
+            Color bgColor = Colors.white;
+            Color textColor = Colors.black87;
+            Color borderColor = Colors.transparent;
+            double borderWidth = 0;
+
+            if (isSelected) {
+              bgColor = const Color(0xFF0D233D);
+              textColor = Colors.white;
+            } else if (isToday) {
+              bgColor = const Color(0xFF36A98C);
+              textColor = Colors.white;
+            } else if (hasPending && hasConfirmed) {
+              bgColor = Colors.orange.withValues(alpha: 0.2);
+              borderColor = Colors.orange;
+              borderWidth = 2;
+            } else if (hasPending) {
+              bgColor = Colors.orange.withValues(alpha: 0.2);
+              borderColor = Colors.orange;
+              borderWidth = 2;
+            } else if (hasConfirmed) {
+              bgColor = Colors.red.withValues(alpha: 0.15);
+              borderColor = Colors.red;
+              borderWidth = 2;
+            }
+
+            return Container(
+              margin: const EdgeInsets.all(4.0),
+              decoration: BoxDecoration(
+                color: bgColor,
+                shape: BoxShape.circle,
+                border: borderWidth > 0 ? Border.all(color: borderColor, width: borderWidth) : null,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '${date.day}',
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 15,
+                ),
+              ),
+            );
+          },
+          markerBuilder: (context, date, events) {
+            final bookingsForDay = _getBookingsForDate(provider, date);
+            final pendingCount = bookingsForDay.where((b) => b.status == 'pending').length;
+
+            if (pendingCount == 0) return null;
+
+            return Positioned(
+              bottom: 2,
+              right: 2,
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Colors.orange,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 2, offset: Offset(0, 1))],
+                ),
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                alignment: Alignment.center,
+                child: Text(
+                  '$pendingCount',
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold, height: 1),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          },
         ),
-        eventLoader: (day) {
-          // CORREGIDO: Se evalúa por pickupDate al no existir .date
-          return provider.bookings.where((b) => isSameDay(b.pickupDate, day)).toList();
-        },
       ),
     );
   }
 
-  Widget _buildSelectedBookingsList(
-      BoatProvider provider, List<Booking> bookings) {
+  List<Booking> _getBookingsForDate(BoatProvider provider, DateTime date) {
+    final current = DateTime(date.year, date.month, date.day);
+    return provider.bookings.where((b) {
+      try {
+        if (b.status == 'rejected') return false;
+        if (b.pickupDate.year == 1970 || b.returnDate.year == 1970) return false;
+
+        final start = DateTime(b.pickupDate.year, b.pickupDate.month, b.pickupDate.day);
+        final end = DateTime(b.returnDate.year, b.returnDate.month, b.returnDate.day);
+
+        // Lógica de limpieza: si está confirmada, bloquea un día extra
+        final isConfirmed = b.status == 'confirmed';
+        final cleaningEnd = end.add(isConfirmed ? const Duration(days: 1) : Duration.zero);
+
+        return !current.isBefore(start) && !current.isAfter(cleaningEnd);
+      } catch (e) {
+        debugPrint('Error filtrando reserva ${b.id}: $e');
+        return false;
+      }
+    }).toList();
+  }
+
+  Widget _buildSelectedBookingsSummary(BoatProvider provider) {
+    if (_selectedDay == null) return const SizedBox.shrink();
+
+    final dayBookings = _getBookingsForDate(provider, _selectedDay!);
+    if (dayBookings.isEmpty) return const SizedBox.shrink();
+
+    final pendingCount = dayBookings.where((b) => b.status == 'pending').length;
+    final confirmedCount = dayBookings.where((b) => b.status == 'confirmed').length;
+
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 5, offset: const Offset(0, 2))],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Detalles de Alquiler",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          Text("Resumen del ${DateFormat('dd/MM/yyyy').format(_selectedDay!)}",
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D233D))),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Reservas pendientes:", style: TextStyle(fontSize: 14)),
+              Text("$pendingCount", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.orange)),
+            ],
           ),
-          const SizedBox(height: 8),
-          ...bookings.map((booking) {
-            // CORREGIDO: Se pasa booking.boatId.id en lugar del DocumentReference completo
-            final boat = provider.getBoatById(booking.boatId.id);
-            return Card(
-              elevation: 0,
-              color: const Color(0xFFE8F0FE),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFF0D233D),
-                  child: Icon(Icons.person, color: Colors.white, size: 20),
-                ),
-                title: Text(boat?.name ?? "Cargando barco...",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: FutureBuilder<DocumentSnapshot>(
-                  // CORREGIDO: Se pasa booking.userId.id
-                  future: FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(booking.userId.id)
-                      .get(),
-                  builder: (context, snapshot) {
-                    String cliente = "Cargando...";
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final userData =
-                      snapshot.data!.data() as Map<String, dynamic>;
-                      cliente =
-                          '${userData['firstName'] ?? ''} ${userData['lastName'] ?? ''}'
-                              .trim();
-                      if (cliente.isEmpty) {
-                        cliente = userData['email'] ?? 'Usuario';
-                      }
-                    }
-                    // CORREGIDO: Se muestra booking.boatId.id
-                    return Text(
-                        "Cliente: $cliente\nMatrícula: ${booking.boatId.id}");
-                  },
-                ),
-                trailing:
-                const Icon(Icons.info_outline, color: Color(0xFF0D233D)),
-                onTap: () {
-                  if (boat != null) {
-                    Navigator.pushNamed(context, '/details', arguments: boat);
-                  }
-                },
-              ),
-            );
-          })
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Reservas confirmadas:", style: TextStyle(fontSize: 14)),
+              Text("$confirmedCount", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFFEB4E3D))),
+            ],
+          ),
         ],
       ),
     );
@@ -352,8 +458,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: TextField(
-        onChanged: (value) =>
-            context.read<BoatProvider>().setSearchQuery(value),
+        onChanged: (value) => context.read<BoatProvider>().setSearchQuery(value),
         decoration: InputDecoration(
           hintText: "Busca por nombre, categoría o matrícula...",
           prefixIcon: const Icon(Icons.search),
@@ -434,8 +539,7 @@ class _AdminInventoryPageState extends State<AdminInventoryPage> {
     );
   }
 
-  void _showDeleteDialog(
-      BuildContext context, BoatProvider provider, String id) {
+  void _showDeleteDialog(BuildContext context, BoatProvider provider, String id) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
