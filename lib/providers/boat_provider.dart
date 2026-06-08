@@ -44,13 +44,16 @@ class BoatProvider extends ChangeNotifier {
     _bookings = [];
     notifyListeners();
 
-    _bookingsSubscription = _firestore.collection('bookings')
+    _bookingsSubscription = _firestore
+        .collection('bookings')
         .snapshots()
         .listen((snapshot) {
-      _bookings = snapshot.docs.map((doc) => Booking.fromFirestore(doc.data(), doc.id)).toList();
+      _bookings = snapshot.docs
+          .map((doc) => Booking.fromFirestore(doc.data(), doc.id))
+          .toList();
       notifyListeners();
     }, onError: (e) {
-      debugPrint(" Error stream bookings: $e");
+      debugPrint("Error stream bookings: $e");
     });
   }
 
@@ -72,7 +75,8 @@ class BoatProvider extends ChangeNotifier {
   List<Boat> get filteredBoats {
     List<Boat> result = boats;
     if (_selectedCategory != "Todos") {
-      result = result.where((boat) => boat.category == _selectedCategory).toList();
+      result =
+          result.where((boat) => boat.category == _selectedCategory).toList();
     }
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase().trim();
@@ -102,25 +106,30 @@ class BoatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Map<String, DateTime>> getBlockedRangesForBoat(DocumentReference boatRef) {
+  List<Map<String, DateTime>> getBlockedRangesForBoat(
+      DocumentReference boatRef) {
     final boatId = boatRef.id;
     return _bookings
-        .where((b) => b.boatId.id == boatId && (b.status == 'confirmed' || b.status == 'pending'))
+        .where((b) =>
+    b.boatId.id == boatId &&
+        (b.status == 'confirmed' || b.status == 'pending'))
         .map((b) {
       final isConfirmed = b.status == 'confirmed';
-      final cleaningEnd = b.returnDate.add(isConfirmed ? const Duration(hours: 24) : Duration.zero);
-
+      final cleaningEnd = b.returnDate
+          .add(isConfirmed ? const Duration(hours: 24) : Duration.zero);
       return {
         'start': b.pickupDate,
         'end': cleaningEnd,
       };
-    })
-        .toList();
+    }).toList();
   }
 
-  bool isBoatAvailable(DocumentReference boatRef, DateTime start, DateTime end) {
+  bool isBoatAvailable(
+      DocumentReference boatRef, DateTime start, DateTime end) {
     for (var range in getBlockedRangesForBoat(boatRef)) {
-      if (start.isBefore(range['end']!) && end.isAfter(range['start']!)) return false;
+      if (start.isBefore(range['end']!) && end.isAfter(range['start']!)) {
+        return false;
+      }
     }
     return true;
   }
@@ -137,11 +146,10 @@ class BoatProvider extends ChangeNotifier {
     required double rentalCost,
     required double extrasCost,
   }) async {
-
-    final bookingsSnapshot = await _firestore.collection('bookings')
+    final bookingsSnapshot = await _firestore
+        .collection('bookings')
         .where('boatId', isEqualTo: boatId)
-        .where('status', whereIn: ['confirmed', 'pending'])
-        .get();
+        .where('status', whereIn: ['confirmed', 'pending']).get();
 
     for (var doc in bookingsSnapshot.docs) {
       final data = doc.data();
@@ -149,9 +157,11 @@ class BoatProvider extends ChangeNotifier {
       final Timestamp endTs = data['returnDate'];
 
       final existingStart = startTs.toDate();
-      final existingEnd = endTs.toDate().add(const Duration(hours: horasLimpieza));
+      final existingEnd =
+      endTs.toDate().add(const Duration(hours: horasLimpieza));
 
-      if (pickupDate.isBefore(existingEnd) && returnDate.isAfter(existingStart)) {
+      if (pickupDate.isBefore(existingEnd) &&
+          returnDate.isAfter(existingStart)) {
         throw Exception("Horario no disponible. Intente reservar otra hora.");
       }
     }
@@ -179,7 +189,6 @@ class BoatProvider extends ChangeNotifier {
       });
 
       await fetchBoats();
-
     } catch (e) {
       String msg = e.toString();
       if (msg.contains('CONFLICTO')) {
@@ -190,32 +199,39 @@ class BoatProvider extends ChangeNotifier {
   }
 
   Future<void> approveBooking(String id) async {
-    await _firestore.collection('bookings').doc(id).update({'status': 'confirmed'});
+    await _firestore
+        .collection('bookings')
+        .doc(id)
+        .update({'status': 'confirmed'});
   }
 
   Future<void> rejectBooking(String id) async {
-    await _firestore.collection('bookings').doc(id).update({'status': 'rejected'});
+    await _firestore
+        .collection('bookings')
+        .doc(id)
+        .update({'status': 'rejected'});
   }
 
-  Future<void> notifyClientOfStatusChange(String bookingId, String newStatus) async {
-    print('🔔 [DEBUG] notifyClientOfStatusChange llamado para booking: $bookingId, status: $newStatus');
+  Future<void> notifyClientOfStatusChange(
+      String bookingId, String newStatus) async {
     try {
-      final doc = await _firestore.collection('bookings').doc(bookingId).get();
-      if (!doc.exists) {
-        print('❌ [DEBUG] Booking no encontrado');
-        return;
-      }
+      final doc =
+      await _firestore.collection('bookings').doc(bookingId).get();
+      if (!doc.exists) return;
 
       final Map<String, dynamic> bookingData = doc.data()!;
       final userRef = bookingData['userId'] as DocumentReference;
       final boatRef = bookingData['boatId'] as DocumentReference;
 
       final boatSnap = await boatRef.get();
-      final Map<String, dynamic>? boatMap = boatSnap.data() as Map<String, dynamic>?;
-      final String boatName = boatMap?['name']?.toString() ?? 'tu embarcación';
+      final Map<String, dynamic>? boatMap =
+      boatSnap.data() as Map<String, dynamic>?;
+      final String boatName =
+          boatMap?['name']?.toString() ?? 'tu embarcación';
 
       final adminRef = _firestore.collection('admins').doc('system');
-      final bookingRef = _firestore.collection('bookings').doc(bookingId);
+      final bookingRef =
+      _firestore.collection('bookings').doc(bookingId);
 
       final notification = BookingStatusNotification(
         boatName: boatName,
@@ -225,50 +241,30 @@ class BoatProvider extends ChangeNotifier {
         relatedDoc: bookingRef,
       );
 
-      print('🔔 [DEBUG] Creando documento en notifications con recipients_id: [${userRef.path}]');
-      final docRef = await _firestore.collection('notifications').add(notification.toMap());
-      print('✅ [DEBUG] Documento creado: notifications/${docRef.id}');
-      print('📄 [DEBUG] relatedDoc: ${bookingRef.path}');
+      await _firestore
+          .collection('notifications')
+          .add(notification.toMap());
 
       final userSnap = await userRef.get();
-      final Map<String, dynamic>? userMap = userSnap.data() as Map<String, dynamic>?;
+      final Map<String, dynamic>? userMap =
+      userSnap.data() as Map<String, dynamic>?;
       final String? token = userMap?['fcm_token']?.toString();
 
       if (token != null && token.isNotEmpty) {
-        final Map<String, dynamic> pushData = {
-          'type': 'booking_status',
-          'bookingId': bookingId,
-          'status': newStatus,
-        };
-
-
-        if (newStatus == 'confirmed') {
-          final pickupDate = bookingData['pickupDate'];
-
-          String pickupDateIso;
-          if (pickupDate is Timestamp) {
-            pickupDateIso = pickupDate.toDate().toIso8601String();
-          } else if (pickupDate is DateTime) {
-            pickupDateIso = pickupDate.toIso8601String();
-          } else {
-            pickupDateIso = pickupDate.toString();
-          }
-          pushData['action'] = 'schedule_reminder';
-          pushData['pickupDate'] = pickupDateIso;
-          pushData['bookingId'] = bookingId;
-        }
-
         await NotificationService().sendPushV1(
           token,
-          'Reserva ${newStatus == 'confirmed' ? 'Confirmada' : 'Actualizada'}',
+          'Reserva ${newStatus == 'confirmed' ? 'Confirmada ' : 'Denegada '}',
           'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
-          data: pushData,
+          data: {
+            'type': newStatus == 'confirmed'
+                ? 'booking_confirmed'
+                : 'booking_rejected',
+            'bookingId': bookingId,
+          },
         );
-        if (kDebugMode) print('✅ [DEBUG] Push enviado con datos: $pushData');
       }
-    } catch (e, stack) {
-      print('❌ [DEBUG] Error en notifyClientOfStatusChange: $e');
-      print(stack);
+    } catch (e) {
+      debugPrint("Error notifying client: $e");
     }
   }
 
@@ -278,10 +274,14 @@ class BoatProvider extends ChangeNotifier {
       boats[index] = boats[index].copyWith(isAvailable: newStatus);
       notifyListeners();
     }
-    await _firestore.collection('boats').doc(boatId).update({'is_available': newStatus});
+    await _firestore
+        .collection('boats')
+        .doc(boatId)
+        .update({'is_available': newStatus});
   }
 
-  Future<void> saveFullBoat({required Boat boat, required List<String> localImagePaths}) async {
+  Future<void> saveFullBoat(
+      {required Boat boat, required List<String> localImagePaths}) async {
     try {
       isLoading = true;
       notifyListeners();

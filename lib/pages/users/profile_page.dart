@@ -301,18 +301,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
-        ElevatedButton.icon(
-          onPressed: () async {
-            await NotificationService().testScheduledNotification();
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('⏰ Notificación programada para dentro de 1 min')),
-              );
-            }
-          },
-          icon: const Icon(Icons.schedule),
-          label: const Text('⏰ Probar en 1 min'),
-        )
       ],
     );
   }

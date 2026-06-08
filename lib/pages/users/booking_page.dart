@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -294,12 +293,14 @@ class _BookingPageState extends State<BookingPage> {
     setState(() => _isLoading = true);
 
     try {
+      final userRef = FirebaseFirestore.instance.collection('users').doc(authProvider.user!.uid);
+      final boatRef = FirebaseFirestore.instance.collection('boats').doc(widget.boat.id);
+
       final diff = _returnDate!.difference(_pickupDate!);
       final daysFraction = diff.inHours / 24.0;
 
       final rentalCost = daysFraction * _pricePerDay;
-
-      final extrasMultiplier = (daysFraction).ceilToDouble().clamp(1.0, double.infinity);
+      final extrasMultiplier = daysFraction.ceilToDouble().clamp(1.0, double.infinity);
 
       double extrasCost = 0.0;
       if (_captain) extrasCost += extrasMultiplier * _priceCaptainPerDay;
@@ -308,9 +309,7 @@ class _BookingPageState extends State<BookingPage> {
       final depositAmount = _pricePerDay * _depositPercentage;
       final totalPrice = rentalCost + extrasCost + depositAmount;
 
-      final userRef = FirebaseFirestore.instance.collection('users').doc(authProvider.user!.uid);
-      final boatRef = FirebaseFirestore.instance.collection('boats').doc(widget.boat.id);
-
+      // ✅ Llamada estándar al provider
       await boatProvider.createBooking(
         boatId: boatRef,
         userId: userRef,

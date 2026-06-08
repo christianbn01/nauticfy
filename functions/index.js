@@ -5,56 +5,90 @@ admin.initializeApp();
 
 exports.sendBookingReminders = functions.pubsub
   .schedule('every 60 minutes')
-  .timeZone('UTC')
+  .timeZone('Europe/Madrid')
   .onRun(async (context) => {
     try {
       const now = new Date();
-      const windowEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+
+      const windowStart = new Date(now.getTime() + 23 * 60 * 60 * 1000);
+      const windowEnd   = new Date(now.getTime() + 25 * 60 * 60 * 1000);
 
       const snapshot = await admin.firestore()
         .collection('bookings')
         .where('status', '==', 'confirmed')
+        .where('reminder24hSent', '==', false)
+        .where('pickupDate', '>=', windowStart)
+        .where('pickupDate', '<=', windowEnd)
         .get();
+
+      if (snapshot.empty) {
+        console.log('✅ Sin recordatorios pendientes en esta ventana.');
+        return null;
+      }
 
       const batch = admin.firestore().batch();
       let processed = 0;
+      let failed = 0;
 
       for (const doc of snapshot.docs) {
         const data = doc.data();
-        const pickupDate = data.pickupDate?.toDate();
-
-        if (!pickupDate || data.reminder24hSent === true) continue;
-        if (pickupDate <= now || pickupDate > windowEnd) continue;
+        const pickupDate = data.pickupDate.toDate();
 
         const userRef = data.userId;
         const userSnap = await userRef.get();
-        const userData = userSnap.data();
-        const token = userData?.fcm_token;
+        const token = userSnap.data()?.fcm_token;
 
-        if (token) {
-          const message = {
-            token,
-            notification: {
-              title: 'Recordatorio de Reserva',
-              body: `Tu reserva para ${data.boatName || 'la embarcación'} comienza mañana a las ${pickupDate.getHours().toString().padStart(2, '0')}:${pickupDate.getMinutes().toString().padStart(2, '0')}.`,
-            },
-            data: { type: 'reminder', bookingId: doc.id },
-          };
-          await admin.messaging().send(message);
+        if (!token) {
+          console.warn(`⚠️ Sin token FCM para reserva ${doc.id}`);
+
+          batch.update(doc.ref, {
+            reminder24hSent: true,
+            reminder24hSentAt: admin.firestore.FieldValue.serverTimestamp(),
+            reminder24hError: 'no_fcm_token',
+          });
+          failed++;
+          continue;
         }
 
-        batch.update(doc.ref, {
-          reminder24hSent: true,
-          reminder24hSentAt: admin.firestore.FieldValue.serverTimestamp()
-        });
-        processed++;
+        const hora = pickupDate.getHours().toString().padStart(2, '0');
+        const mins = pickupDate.getMinutes().toString().padStart(2, '0');
+
+        const message = {
+          token,
+          notification: {
+            title: '⚓ Recordatorio de Reserva',
+            body: `Tu reserva comienza mañana a las ${hora}:${mins}. ¡Nos vemos en el puerto!`,
+          },
+          data: {
+            type: 'reminder_24h',
+            bookingId: doc.id,
+          },
+          android: {
+            priority: 'high',
+            notification: { channelId: 'general' },
+          },
+        };
+
+        try {
+          await admin.messaging().send(message);
+          batch.update(doc.ref, {
+            reminder24hSent: true,
+            reminder24hSentAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          processed++;
+        } catch (sendError) {
+          console.error(`❌ Error enviando push a reserva ${doc.id}:`, sendError.message);
+          failed++;
+        }
       }
 
       await batch.commit();
-      console.log(`✅ ${processed} recordatorios enviados.`);
+      console.log(`✅ Procesados: ${processed} | Fallidos: ${failed}`);
       return null;
+
     } catch (error) {
-      console.error('❌ Error en recordatorios:', error);
+      console.error('❌ Error general en recordatorios:', error);
       return null;
     }
   });

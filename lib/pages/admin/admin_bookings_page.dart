@@ -483,11 +483,12 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
 
         _showQuickFeedback(title, message, color, icon);
       }
+
       if (newStatus == 'confirmed' || newStatus == 'rejected') {
         unawaited(
           context.read<BoatProvider>().notifyClientOfStatusChange(id, newStatus)
-              .then((_) => debugPrint('✅ Push enviado'))
-              .catchError((e) => debugPrint('️ Push falló: $e')),
+              .then((_) => debugPrint('Push sent'))
+              .catchError((e) => debugPrint('Push failed: $e')),
         );
       }
     } catch (e) {
