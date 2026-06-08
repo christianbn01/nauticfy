@@ -1,0 +1,6 @@
+<resources>
+    <string name="notification_rationale_title">Notificaciones importantes</string>
+    <string name="notification_rationale_message">Activa las notificaciones para recibir:\n• Confirmación de reservas\n• Recordatorios 24h antes de la recogida\n• Actualizaciones en tiempo real</string>
+    <string name="notification_rationale_accept">Activar</string>
+    <string name="notification_rationale_later">Ahora no</string>
+</resources>

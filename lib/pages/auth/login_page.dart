@@ -6,6 +6,7 @@ import '../../../widgets/custom_text_field.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/boat_provider.dart';
+import '../../services/notification_service.dart';
 import 'register_page.dart';
 import '../users/inventory_page.dart';
 
@@ -201,15 +202,15 @@ class _LoginPageState extends State<LoginPage> {
                 setState(() => _errorMessage = null);
                 try {
                   await authProvider.signInWithGoogle();
-                  if (context.mounted && authProvider.user != null) {
-                    _handleNavigation(context, authProvider);
-                  }
+                  if (!context.mounted || authProvider.user == null) return;
+
+                  NotificationService().initialize(context);
+
+                  _handleNavigation(context, authProvider);
                 } catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text('Error con Google: $e'),
-                          backgroundColor: colorScheme.error),
+                      SnackBar(content: Text('Error con Google: $e'), backgroundColor: colorScheme.error),
                     );
                   }
                 }

@@ -59,7 +59,7 @@ class _AdminBoatEditPageState extends State<AdminBoatEditPage> {
 
   // Variables para controlar el puerto y sus coordenadas
   PortLocation? _selectedPort;
-  List<PortLocation> _dropdownPorts = List.from(availablePorts);
+  final List<PortLocation> _dropdownPorts = List.from(availablePorts);
 
   final List<String> availableAssets = [
     'assets/images/boats/catamaran.jpg',

@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-// Extensión para iconos y colores (puede estar en un archivo aparte, pero aquí está incluida para simplicidad)
 extension NotificationVisuals on String {
   IconData get toNotificationIcon {
     switch (this) {
@@ -72,14 +71,17 @@ abstract class NotificationModel {
   }
 }
 
-// Notificación: El usuario envía una reserva al Admin
+
 class BookingRequestNotification extends NotificationModel {
+  final DateTime? pickupDate;
+
   BookingRequestNotification({
     required String boatName,
     required String customerName,
     required super.sender,
     required List<DocumentReference> adminRefs,
     required DocumentReference boatRef,
+    this.pickupDate,
   }) : super(
     title: 'Nueva Reserva: $boatName',
     body: '$customerName ha solicitado este barco.',
@@ -87,6 +89,13 @@ class BookingRequestNotification extends NotificationModel {
     recipients: adminRefs,
     relatedDoc: boatRef,
   );
+
+  @override
+  Map<String, dynamic> toMap() {
+    final map = super.toMap();
+    if (pickupDate != null) map['pickupDate'] = pickupDate!.toIso8601String();
+    return map;
+  }
 }
 
 // Notificación: El admin responde al usuario
@@ -96,6 +105,7 @@ class BookingStatusNotification extends NotificationModel {
     required String status,
     required super.sender,
     required DocumentReference userRef,
+    super.relatedDoc,
   }) : super(
     title: 'Estado de tu reserva',
     body: 'Tu solicitud para el barco $boatName ha sido $status.',

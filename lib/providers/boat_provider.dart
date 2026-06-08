@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boat_model.dart';
 import '../models/booking_model.dart';
+import '../models/notification_model.dart';
+import '../services/notification_service.dart';
 
 class BoatProvider extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -29,7 +31,8 @@ class BoatProvider extends ChangeNotifier {
     List<Boat> result = boats;
 
     if (_selectedCategory != "Todos") {
-      result = result.where((boat) => boat.category == _selectedCategory).toList();
+      result =
+          result.where((boat) => boat.category == _selectedCategory).toList();
     }
 
     if (_searchQuery.isNotEmpty) {

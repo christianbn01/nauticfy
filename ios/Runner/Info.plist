@@ -56,6 +56,11 @@
 		<key>UIMainStoryboardFile</key>
 		<string>Main</string>
 		<key>UISupportedInterfaceOrientations</key>
+		<key>UIBackgroundModes</key>
+            <array>
+                <string>fetch</string>
+                <string>remote-notification</string>
+            </array>
 		<array>
 			<string>UIInterfaceOrientationPortrait</string>
 			<string>UIInterfaceOrientationLandscapeLeft</string>
@@ -70,5 +75,7 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSUserNotificationsUsageDescription</key>
+        <string>Necesitamos enviarte notificaciones para confirmar tus reservas y recordarte la recogida de tu embarcación 24h antes.</string>
 	</dict>
 </plist>

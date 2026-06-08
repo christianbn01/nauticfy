@@ -14,6 +14,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:ocean_rent/providers/auth_provider.dart';
 import 'package:ocean_rent/providers/boat_provider.dart';
 import 'package:ocean_rent/providers/category_provider.dart';
+import 'package:timezone/data/latest.dart' as tz;
 
 import 'core/config/theme/app_theme.dart';
 import 'package:ocean_rent/pages/users/profile_page.dart';
@@ -28,6 +29,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   await initializeDateFormatting('es_ES', null);
+  tz.initializeTimeZones();
 
   runApp(
     MultiProvider(
@@ -66,7 +68,11 @@ class MyApp extends StatelessWidget {
         '/admin_inventory': (context) => const AdminInventoryPage(),
         '/admin_users': (context) => const AdminUserListPage(),
         '/admin_licenses': (context) => const AdminUserLicensesPage(),
-        '/admin_bookings' : (context) => const AdminBookingsPage(),
+        '/admin_bookings': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+          final selectedDate = args?['selectedDate'] as DateTime?;
+          return AdminBookingsPage(selectedDate: selectedDate);
+        },
         '/edit': (context) => const AdminBoatEditPage(),
 
         //Rutas generales

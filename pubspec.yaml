@@ -42,6 +42,7 @@ flutter:
     - assets/images/profile/
     - assets/images/splash/
     - assets/licenses/
+    - assets/oceanrent-bb6e8-c5ccd3bb2f2b.json
   fonts:
     - family: Montserrat
       fonts:

@@ -48,3 +48,6 @@ app.*.map.json
 **/node_modules/
 **/node_modules_mock/
 .pnpm-debug.log
+
+# Credenciales de Firebase Admin
+assets/oceanrent-bb6e8-c5ccd3bb2f2b.json
