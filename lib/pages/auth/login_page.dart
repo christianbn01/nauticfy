@@ -157,6 +157,7 @@ class _LoginPageState extends State<LoginPage> {
                 try {
                   await authProvider.signIn(email, password);
                   if (context.mounted) {
+                    NotificationService().initialize(context);
                     _handleNavigation(context, authProvider);
                   }
                 } on fb.FirebaseAuthException catch (e) {

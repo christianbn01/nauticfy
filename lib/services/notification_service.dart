@@ -30,8 +30,15 @@ class NotificationService {
     final result = await _messaging.requestPermission(
         alert: true, badge: true, sound: true);
     if (result.authorizationStatus == AuthorizationStatus.authorized) {
-      final token = await _messaging.getToken();
-      if (token != null) await _syncFcmToken(token);
+      try {
+        await _messaging.deleteToken();
+        final token = await _messaging.getToken();
+        if (token != null) {
+          await _syncFcmToken(token);
+        }
+      } catch (e) {
+        debugPrint('Error obteniendo token: $e');
+      }
       _messaging.onTokenRefresh.listen(_syncFcmToken);
 
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
