@@ -22,11 +22,7 @@ dependencies:
   file_picker: ^8.0.0
   flutter_pdfview: ^1.4.4
   syncfusion_flutter_pdfviewer: ^33.2.5
-  firebase_messaging: ^16.2.0
-  flutter_local_notifications: ^17.2.2
-  timezone: ^0.9.2
-  http: ^1.1.0
-  googleapis_auth: ^1.4.1
+  shared_preferences: ^2.5.5
 
   url_launcher: any
 dev_dependencies:
