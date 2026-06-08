@@ -264,4 +264,56 @@ class BoatProvider extends ChangeNotifier {
     _selectedCategory = "Todos";
     notifyListeners();
   }
+  Future<void> notifyClientOfStatusChange(
+      String bookingId, String newStatus) async {
+    try {
+      final doc =
+      await _firestore.collection('bookings').doc(bookingId).get();
+      if (!doc.exists) return;
+
+      final Map<String, dynamic> bookingData = doc.data()!;
+      final userRef = bookingData['userId'] as DocumentReference;
+      final boatRef = bookingData['boatId'] as DocumentReference;
+
+      final boatSnap = await boatRef.get();
+      final Map<String, dynamic>? boatMap =
+      boatSnap.data() as Map<String, dynamic>?;
+      final String boatName =
+          boatMap?['name']?.toString() ?? 'tu embarcación';
+
+      final adminRef = _firestore.collection('admins').doc('system');
+      final bookingRef = _firestore.collection('bookings').doc(bookingId);
+
+      final notification = BookingStatusNotification(
+        boatName: boatName,
+        status: newStatus == 'confirmed' ? 'aprobada' : 'denegada',
+        sender: adminRef,
+        userRef: userRef,
+        relatedDoc: bookingRef,
+      );
+
+      await _firestore.collection('notifications').add(notification.toMap());
+
+      final userSnap = await userRef.get();
+      final Map<String, dynamic>? userMap =
+      userSnap.data() as Map<String, dynamic>?;
+      final String? token = userMap?['fcm_token']?.toString();
+
+      if (token != null && token.isNotEmpty) {
+        await NotificationService().sendPushV1(
+          token,
+          'Reserva ${newStatus == 'confirmed' ? 'Confirmada ' : 'Denegada '}',
+          'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
+          data: {
+            'type': newStatus == 'confirmed'
+                ? 'booking_confirmed'
+                : 'booking_rejected',
+            'bookingId': bookingId,
+          },
+        );
+      }
+    } catch (e) {
+      debugPrint("Error notifying client: $e");
+    }
+  }
 }
