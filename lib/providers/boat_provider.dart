@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boat_model.dart';
 import '../models/booking_model.dart';
 import '../models/notification_model.dart';
+import '../services/notification_service.dart';
 
 class BoatProvider extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -321,9 +322,9 @@ class BoatProvider extends ChangeNotifier {
       final boatSnap = await boatRef.get();
       final boatName = (boatSnap.data() as Map<String, dynamic>?)?['name']?.toString() ?? 'tu embarcación';
 
+      // Notificación in-app
       final adminRef = _firestore.collection('admins').doc('system');
       final bookingRef = _firestore.collection('bookings').doc(bookingId);
-
       final notification = BookingStatusNotification(
         boatName: boatName,
         status: newStatus == 'confirmed' ? 'aprobada' : 'denegada',
@@ -331,8 +332,21 @@ class BoatProvider extends ChangeNotifier {
         userRef: userRef,
         relatedDoc: bookingRef,
       );
-
       await _firestore.collection('notifications').add(notification.toMap());
+
+      final userSnap = await userRef.get();
+      final token = (userSnap.data() as Map<String, dynamic>?)?['fcm_token']?.toString();
+      if (token != null && token.isNotEmpty) {
+        await NotificationService().sendPushV1(
+          token,
+          newStatus == 'confirmed' ? 'Reserva Confirmada' : 'Reserva Denegada',
+          'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
+          data: {
+            'type': newStatus == 'confirmed' ? 'booking_confirmed' : 'booking_rejected',
+            'bookingId': bookingId,
+          },
+        );
+      }
     } catch (e) {
       debugPrint("Error notifying client: $e");
     }

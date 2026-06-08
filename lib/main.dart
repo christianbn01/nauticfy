@@ -8,6 +8,7 @@ import 'package:ocean_rent/pages/admin/admin_user_licenses_page.dart';
 import 'package:ocean_rent/pages/admin/notifications_page.dart';
 import 'package:ocean_rent/providers/notification_provider.dart';
 import 'package:ocean_rent/providers/review_provider.dart';
+import 'package:ocean_rent/services/notification_service.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -24,6 +25,8 @@ import 'package:ocean_rent/pages/auth/login_page.dart';
 import 'package:ocean_rent/pages/admin/admin_inventory_page.dart';
 import 'package:ocean_rent/pages/admin/admin_boat_edit_page.dart';
 import 'package:ocean_rent/pages/admin/boat_details_page.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,20 +54,18 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'Ocean Rent',
       theme: AppTheme.lightTheme,
       home: const AuthWrapper(),
       routes: {
-        //Rutas usuarios
         '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterPage(),
         '/profile': (context) => const ProfilePage(),
         '/inventory': (context) => const InventoryPage(),
         '/details': (context) => const BoatDetailsPage(),
-
-        //Rutas admin
-        '/admin_panel' : (context) => const AdminPanelPage(),
+        '/admin_panel': (context) => const AdminPanelPage(),
         '/admin_inventory': (context) => const AdminInventoryPage(),
         '/admin_users': (context) => const AdminUserListPage(),
         '/admin_licenses': (context) => const AdminUserLicensesPage(),
@@ -74,10 +75,7 @@ class MyApp extends StatelessWidget {
           return AdminBookingsPage(selectedDate: selectedDate);
         },
         '/edit': (context) => const AdminBoatEditPage(),
-
-        //Rutas generales
-        '/notifications' : (context) => const NotificationsPage(),
-
+        '/notifications': (context) => const NotificationsPage(),
       },
     );
   }
@@ -101,15 +99,31 @@ class _AuthWrapperState extends State<AuthWrapper> {
     if (user?.uid != _lastUid) {
       _lastUid = user?.uid;
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
 
         final notificationProvider = context.read<NotificationProvider>();
 
         if (user != null) {
-          final String collection = user.role == 'admin' ? 'admins' : 'users';
-          final userRef = FirebaseFirestore.instance.collection(collection).doc(user.uid);
+          try {
+            final String collection = user.role == 'admin' ? 'admins' : 'users';
+            final userRef = FirebaseFirestore.instance.collection(collection).doc(user.uid);
 
-          notificationProvider.initialize(userRef);
+            notificationProvider.initialize(userRef);
+
+            if (user.role != 'admin') {
+              await NotificationService().initialize(context);
+
+              NotificationService().onNotificationOpened = (bookingId) {
+                navigatorKey.currentState?.pushNamed(
+                    '/notifications',
+                    arguments: {'expandedBookingId': bookingId}
+                );
+              };
+            }
+          } catch (e) {
+            debugPrint("Error inicializando servicios de usuario: $e");
+          }
         } else {
           notificationProvider.stopListening();
         }
@@ -123,6 +137,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
     if (user.role == 'admin') {
       return const AdminPanelPage();
     }
+
     return const InventoryPage();
   }
 }

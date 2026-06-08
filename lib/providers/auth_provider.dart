@@ -31,28 +31,36 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> _fetchUserProfile(String uid) async {
     try {
-      var doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      DocumentSnapshot doc = await FirebaseFirestore.instance.collection('admins').doc(uid).get();
+
       if (!doc.exists) {
-        doc = await FirebaseFirestore.instance.collection('admins').doc(uid).get();
+        doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
       }
 
-      if (doc.exists) {
-        final data = doc.data() as Map<String, dynamic>;
+      if (doc.exists && doc.data() != null) {
+        final data = Map<String, dynamic>.from(doc.data() as Map);
 
+        data['uid'] = doc.id;
+        data['firstName'] = data['firstname'] ?? data['firstName'] ?? '';
+        data['lastName'] = data['lastname'] ?? data['lastName'] ?? '';
+        data['role'] = data['role'] ?? 'customer';
 
-        final adjustedData = {
-          ...data,
-          'uid': doc.id,
-          'firstName': data['firstname'] ?? data['firstName'] ?? '',
-          'lastName': data['lastname'] ?? data['lastName'] ?? '',
-          'createdAt': data['created_at'], // Pasamos el timestamp al modelo si lo requiere
-        };
+        if (data['created_at'] == null) {
+          data['created_at'] = Timestamp.now();
+        }
 
-        _userModel = UserModel.fromMap(adjustedData, doc.id);
-        notifyListeners();
+        _userModel = UserModel.fromMap(data, doc.id);
+        debugPrint("✅ Perfil cargado desde ${doc.reference.parent.id}: ${_userModel?.email} | Rol: ${_userModel?.role}");
+      } else {
+        debugPrint("⚠️ Usuario $uid no encontrado en admins ni users");
+        _userModel = null;
       }
+
+      notifyListeners();
     } catch (e) {
-      debugPrint("Error al recuperar perfil: $e");
+      debugPrint("❌ Error al recuperar perfil: $e");
+      _userModel = null;
+      notifyListeners();
     }
   }
 
@@ -84,7 +92,7 @@ class AuthProvider extends ChangeNotifier {
             'status': (assetLicensePath != null && assetLicensePath.isNotEmpty) ? 'pending' : 'none',
             'type': 'none'
           },
-          'created_at': FieldValue.serverTimestamp(), // <--- Registro de fecha activado
+          'created_at': FieldValue.serverTimestamp(),
         };
 
         await FirebaseFirestore.instance.collection('users').doc(uid).set(dataToSave);
@@ -175,18 +183,18 @@ class AuthProvider extends ChangeNotifier {
     try {
       final db = FirebaseFirestore.instance;
 
-      DocumentSnapshot userDoc = await db.collection('users').doc(uid).get();
-      String currentColl = 'users';
+      DocumentSnapshot userDoc = await db.collection('admins').doc(uid).get();
+      String currentColl = 'admins';
 
       if (!userDoc.exists) {
-        userDoc = await db.collection('admins').doc(uid).get();
-        currentColl = 'admins';
+        userDoc = await db.collection('users').doc(uid).get();
+        currentColl = 'users';
       }
       if (!userDoc.exists) throw Exception("Usuario no encontrado.");
 
       final targetColl = (newRole == 'admin') ? 'admins' : 'users';
       if (currentColl == targetColl) return;
-      final userData = userDoc.data() as Map<String, dynamic>;
+      final userData = Map<String, dynamic>.from(userDoc.data() as Map);
 
       userData['role'] = newRole;
       userData.remove('uid');
@@ -196,7 +204,12 @@ class AuthProvider extends ChangeNotifier {
       batch.delete(db.collection(currentColl).doc(uid));
 
       await batch.commit();
-      notifyListeners();
+
+      if (_userModel?.uid == uid) {
+        await _fetchUserProfile(uid);
+      } else {
+        notifyListeners();
+      }
     } catch (e) {
       rethrow;
     } finally {
