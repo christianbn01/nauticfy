@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boat_model.dart';
 import '../models/booking_model.dart';
 import '../models/notification_model.dart';
-import '../services/notification_service.dart';
 
 class BoatProvider extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -41,7 +40,6 @@ class BoatProvider extends ChangeNotifier {
         final categoryMatches = boat.category.toLowerCase().contains(query);
         final idMatches = boat.id.toLowerCase().contains(query);
         final portMatches = boat.portName.toLowerCase().contains(query);
-
         return nameMatches || categoryMatches || idMatches || portMatches;
       }).toList();
     }
@@ -108,7 +106,6 @@ class BoatProvider extends ChangeNotifier {
         _bookings = [];
         debugPrint("Reservas no disponibles");
       }
-
     } catch (e) {
       debugPrint("ERROR AL CARGAR DATOS: $e");
     } finally {
@@ -119,18 +116,13 @@ class BoatProvider extends ChangeNotifier {
 
   Future<void> setBookingStatus(String bookingId, String newStatus) async {
     try {
-      // 1. Actualizar Firestore
       await _firestore.collection('bookings').doc(bookingId).update({
         'status': newStatus,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      // 2. Actualización Local Inmediata (Optimistic UI)
       final index = _bookings.indexWhere((b) => b.id == bookingId);
-
       if (index != -1) {
-        // Creamos una nueva instancia de Booking con el estado actualizado
-        // Es importante crear una NUEVA instancia para que Flutter detecte el cambio
         final oldBooking = _bookings[index];
         final updatedBooking = Booking(
           id: oldBooking.id,
@@ -146,14 +138,11 @@ class BoatProvider extends ChangeNotifier {
           extrasCost: oldBooking.extrasCost,
           status: newStatus,
         );
-
         _bookings[index] = updatedBooking;
         notifyListeners();
-        debugPrint("✅ Reserva $bookingId actualizada localmente a $newStatus");
-      } else {
-        debugPrint("⚠️ No se encontró la reserva $bookingId en la lista local");
       }
 
+      await notifyClientOfStatusChange(bookingId, newStatus);
     } catch (e) {
       debugPrint("❌ Error en setBookingStatus: $e");
       rethrow;
@@ -171,15 +160,11 @@ class BoatProvider extends ChangeNotifier {
   Future<void> updateBoatStatus(String boatId, bool newStatus) async {
     try {
       final index = boats.indexWhere((b) => b.id == boatId);
-
       if (index != -1) {
         boats[index] = boats[index].copyWith(isAvailable: newStatus);
         notifyListeners();
       }
-
-      await _firestore.collection('boats').doc(boatId).update({
-        'is_available': newStatus,
-      });
+      await _firestore.collection('boats').doc(boatId).update({'is_available': newStatus});
     } catch (e) {
       await fetchBoats();
       rethrow;
@@ -200,7 +185,7 @@ class BoatProvider extends ChangeNotifier {
   }) async {
     try {
       final newDoc = _firestore.collection('bookings').doc();
-      final bookingData = {
+      await newDoc.set({
         'boatId': boatId,
         'userId': userId,
         'pickupDate': Timestamp.fromDate(pickupDate),
@@ -213,13 +198,53 @@ class BoatProvider extends ChangeNotifier {
         'extrasCost': extrasCost,
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
-      };
+      });
 
-      await newDoc.set(bookingData);
-
+      await _createNewBookingNotification(newDoc, boatId, userId, pickupDate);
       await fetchBoats();
     } catch (e) {
       rethrow;
+    }
+  }
+
+  Future<void> _createNewBookingNotification(
+      DocumentReference bookingRef,
+      DocumentReference boatRef,
+      DocumentReference userRef,
+      DateTime pickupDate,
+      ) async {
+    try {
+      final adminRefs = await _getAdminReferences();
+      if (adminRefs.isEmpty) return;
+
+      final boatSnap = await boatRef.get();
+      final userSnap = await userRef.get();
+      final boatName = (boatSnap.data() as Map<String, dynamic>?)?['name']?.toString() ?? 'Barco';
+      final userData = userSnap.data() as Map<String, dynamic>?;
+      final customerName = '${userData?['firstName'] ?? ''} ${userData?['lastName'] ?? ''}'.trim();
+
+      final notification = BookingRequestNotification(
+        boatName: boatName,
+        customerName: customerName.isNotEmpty ? customerName : 'Cliente',
+        sender: userRef,
+        adminRefs: adminRefs,
+        boatRef: boatRef,
+        pickupDate: pickupDate,
+      );
+
+      await _firestore.collection('notifications').add(notification.toMap());
+    } catch (e) {
+      debugPrint("Error creando notificación de reserva: $e");
+    }
+  }
+
+  Future<List<DocumentReference>> _getAdminReferences() async {
+    try {
+      final adminsSnapshot = await _firestore.collection('admins').get();
+      return adminsSnapshot.docs.map((d) => d.reference).toList();
+    } catch (e) {
+      debugPrint("Error obteniendo refs de admins: $e");
+      return [];
     }
   }
 
@@ -289,13 +314,12 @@ class BoatProvider extends ChangeNotifier {
       final doc = await _firestore.collection('bookings').doc(bookingId).get();
       if (!doc.exists) return;
 
-      final Map<String, dynamic> bookingData = doc.data()!;
+      final bookingData = doc.data()!;
       final userRef = bookingData['userId'] as DocumentReference;
       final boatRef = bookingData['boatId'] as DocumentReference;
 
       final boatSnap = await boatRef.get();
-      final Map<String, dynamic>? boatMap = boatSnap.data() as Map<String, dynamic>?;
-      final String boatName = boatMap?['name']?.toString() ?? 'tu embarcación';
+      final boatName = (boatSnap.data() as Map<String, dynamic>?)?['name']?.toString() ?? 'tu embarcación';
 
       final adminRef = _firestore.collection('admins').doc('system');
       final bookingRef = _firestore.collection('bookings').doc(bookingId);
@@ -309,22 +333,6 @@ class BoatProvider extends ChangeNotifier {
       );
 
       await _firestore.collection('notifications').add(notification.toMap());
-
-      final userSnap = await userRef.get();
-      final Map<String, dynamic>? userMap = userSnap.data() as Map<String, dynamic>?;
-      final String? token = userMap?['fcm_token']?.toString();
-
-      if (token != null && token.isNotEmpty) {
-        await NotificationService().sendPushV1(
-          token,
-          'Reserva ${newStatus == 'confirmed' ? 'Confirmada' : 'Denegada'}',
-          'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
-          data: {
-            'type': newStatus == 'confirmed' ? 'booking_confirmed' : 'booking_rejected',
-            'bookingId': bookingId,
-          },
-        );
-      }
     } catch (e) {
       debugPrint("Error notifying client: $e");
     }

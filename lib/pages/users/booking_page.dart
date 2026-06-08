@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
-import '../../models/notification_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/boat_provider.dart';
 import '../../models/boat_model.dart';
-import '../../services/notification_service.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/custom_time_picker.dart';
 import '../../core/config/license_hierarchy.dart';
@@ -56,13 +54,9 @@ class _BookingPageState extends State<BookingPage> {
       if (provider.bookings.isEmpty) {
         await provider.fetchBoats();
       }
-      if (mounted) {
-        setState(() {});
-      }
+      if (mounted) setState(() {});
     });
   }
-
-
 
   void _calculatePrice() {
     if (_pickupDate != null && _returnDate != null) {
@@ -114,7 +108,6 @@ class _BookingPageState extends State<BookingPage> {
 
     for (var booking in occupiedBookings) {
       final start = DateTime(booking.pickupDate.year, booking.pickupDate.month, booking.pickupDate.day);
-
       final isConfirmed = booking.status == 'confirmed';
       final end = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day)
           .add(isConfirmed ? const Duration(days: 1) : Duration.zero);
@@ -142,7 +135,6 @@ class _BookingPageState extends State<BookingPage> {
     final occupiedDays = <DateTime>[];
     for (var booking in occupiedBookings) {
       var current = booking.pickupDate;
-
       final isConfirmed = booking.status == 'confirmed';
       final endDay = DateTime(booking.returnDate.year, booking.returnDate.month, booking.returnDate.day)
           .add(isConfirmed ? const Duration(days: 1) : Duration.zero);
@@ -162,8 +154,7 @@ class _BookingPageState extends State<BookingPage> {
     }
 
     TimeOfDay initialTime = TimeOfDay.fromDateTime(
-        isPickup ? (_pickupDate ?? DateTime.now()) : (_returnDate ?? DateTime.now())
-    );
+        isPickup ? (_pickupDate ?? DateTime.now()) : (_returnDate ?? DateTime.now()));
 
     await showDialog(
       context: context,
@@ -208,7 +199,6 @@ class _BookingPageState extends State<BookingPage> {
     final userData = userDoc.data() as Map<String, dynamic>;
     final licenseData = userData['nautical_license'] as Map<String, dynamic>?;
 
-
     if (_captain) {
       await _submitBooking();
       return;
@@ -220,7 +210,6 @@ class _BookingPageState extends State<BookingPage> {
       return;
     }
 
-    // 3. Si el barco SÍ requiere licencia, validar al usuario
     if (licenseData == null || licenseData['status'] != 'accepted') {
       await _showLicenseWarningDialog(requireCaptain: true);
       return;
@@ -254,9 +243,7 @@ class _BookingPageState extends State<BookingPage> {
             ElevatedButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                setState(() {
-                  _captain = true;
-                });
+                setState(() => _captain = true);
                 _calculatePrice();
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D233D)),
@@ -309,7 +296,6 @@ class _BookingPageState extends State<BookingPage> {
       final depositAmount = _pricePerDay * _depositPercentage;
       final totalPrice = rentalCost + extrasCost + depositAmount;
 
-      // ✅ Llamada estándar al provider
       await boatProvider.createBooking(
         boatId: boatRef,
         userId: userRef,
@@ -323,20 +309,6 @@ class _BookingPageState extends State<BookingPage> {
         extrasCost: extrasCost,
       );
 
-      final notificationService = NotificationService();
-      final List<DocumentReference> adminRefs = await notificationService.getAdminRefs();
-
-      final notification = BookingRequestNotification(
-        boatName: widget.boat.name,
-        customerName: "${authProvider.user!.firstName} ${authProvider.user!.lastName}",
-        sender: userRef,
-        adminRefs: adminRefs,
-        boatRef: boatRef,
-        pickupDate: _pickupDate!,
-      );
-
-      await notificationService.sendNotification(notification);
-
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -344,7 +316,6 @@ class _BookingPageState extends State<BookingPage> {
       );
 
       Navigator.pop(context, true);
-
     } catch (e) {
       if (!mounted) return;
       _showError(e.toString().replaceAll('Exception: ', ''));

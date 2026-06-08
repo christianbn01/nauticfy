@@ -49,8 +49,7 @@
             android:resource="@color/notification_color"/>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="general"/>
-
+            android:value="reservations_channel"/>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2"/>
