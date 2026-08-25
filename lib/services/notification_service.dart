@@ -1,13 +1,8 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:googleapis_auth/auth_io.dart';
-import 'package:http/http.dart' as http;
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._();
@@ -164,56 +159,6 @@ class NotificationService {
         type == 'booking_rejected' ||
         type == 'reminder_24h') {
       onNotificationOpened?.call(bookingId);
-    }
-  }
-
-  Future<void> sendPushV1(String fcmToken, String title, String body, {Map<String, dynamic>? data}) async {
-    try {
-      final String jsonContent = await rootBundle.loadString('assets/oceanrent-bb6e8-c5ccd3bb2f2b.json');
-      final Map<String, dynamic> credsMap = jsonDecode(jsonContent);
-      final String projectId = credsMap['project_id'] as String;
-
-      final credentials = ServiceAccountCredentials.fromJson(credsMap);
-      final client = await clientViaServiceAccount(
-        credentials,
-        ['https://www.googleapis.com/auth/firebase.messaging'],
-      );
-
-      final url = Uri.parse('https://fcm.googleapis.com/v1/projects/$projectId/messages:send');
-
-      final payload = {
-        'message': {
-          'token': fcmToken,
-          'notification': {'title': title, 'body': body},
-          if (data != null) 'data': data,
-          'android': {
-            'priority': 'high',
-            'notification': {'channelId': 'reservations_channel'},
-          },
-          'apns': {
-            'payload': {'aps': {'sound': 'default'}},
-          },
-        },
-      };
-
-      final response = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${client.credentials.accessToken.data}',
-        },
-        body: jsonEncode(payload),
-      );
-
-      client.close();
-
-      if (response.statusCode == 200) {
-        debugPrint('✅ Push enviado correctamente');
-      } else {
-        debugPrint('❌ Push falló: ${response.statusCode} - ${response.body}');
-      }
-    } catch (e) {
-      debugPrint('❌ Push error: $e');
     }
   }
 }

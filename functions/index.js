@@ -1,10 +1,11 @@
-import * as functions from "firebase-functions/v1";
-import * as admin from "firebase-admin";
+const functions = require("firebase-functions/v1");
+const admin = require("firebase-admin");
 
 admin.initializeApp();
+const db = admin.firestore();
 
-// ✅ NUEVA: Push al cliente cuando cambia estado de reserva
-export const onBookingStatusChange = functions.firestore
+// Push al cliente cuando cambia estado de reserva
+exports.onBookingStatusChange = functions.firestore
     .document("bookings/{bookingId}")
     .onUpdate(async (change, context) => {
       const before = change.before.data();
@@ -13,7 +14,7 @@ export const onBookingStatusChange = functions.firestore
       if (before.status === after.status) return null;
       if (after.status !== "confirmed" && after.status !== "rejected") return null;
 
-      const userRef = after.userId as admin.firestore.DocumentReference;
+      const userRef = after.userId;
       const userSnap = await userRef.get();
       const token = userSnap.get("fcm_token");
 
@@ -22,9 +23,9 @@ export const onBookingStatusChange = functions.firestore
         return null;
       }
 
-      const boatRef = after.boatId as admin.firestore.DocumentReference;
+      const boatRef = after.boatId;
       const boatSnap = await boatRef.get();
-      const boatName = boatSnap.get("name") ?? "tu embarcación";
+      const boatName = boatSnap.get("name") || "tu embarcación";
 
       const isConfirmed = after.status === "confirmed";
 
@@ -46,7 +47,7 @@ export const onBookingStatusChange = functions.firestore
           },
         });
         functions.logger.info("Push sent successfully", {bookingId: context.params.bookingId});
-      } catch (error: any) {
+      } catch (error) {
         if (error.code === "messaging/registration-token-not-registered") {
           await userRef.update({fcm_token: null});
           functions.logger.warn("Invalid token cleared", {userId: userRef.id});
@@ -57,8 +58,8 @@ export const onBookingStatusChange = functions.firestore
       return null;
     });
 
-// ✅ CORREGIDA: Recordatorio 24h con canal correcto
-export const sendBookingReminders = functions.pubsub
+// Recordatorio 24h antes de la recogida
+exports.sendBookingReminders = functions.pubsub
     .schedule("every 60 minutes")
     .timeZone("Europe/Madrid")
     .onRun(async () => {
@@ -66,7 +67,7 @@ export const sendBookingReminders = functions.pubsub
       const windowStart = new Date(now.getTime() + 23 * 60 * 60 * 1000);
       const windowEnd = new Date(now.getTime() + 25 * 60 * 60 * 1000);
 
-      const snapshot = await admin.firestore()
+      const snapshot = await db
           .collection("bookings")
           .where("status", "==", "confirmed")
           .where("reminder24hSent", "==", false)
@@ -79,14 +80,14 @@ export const sendBookingReminders = functions.pubsub
         return null;
       }
 
-      const batch = admin.firestore().batch();
+      const batch = db.batch();
       let processed = 0;
       let failed = 0;
 
       for (const doc of snapshot.docs) {
         const data = doc.data();
         const pickupDate = data.pickupDate.toDate();
-        const userRef = data.userId as admin.firestore.DocumentReference;
+        const userRef = data.userId;
         const userSnap = await userRef.get();
         const token = userSnap.get("fcm_token");
 
@@ -127,7 +128,7 @@ export const sendBookingReminders = functions.pubsub
             reminder24hSentAt: admin.firestore.FieldValue.serverTimestamp(),
           });
           processed++;
-        } catch (sendError: any) {
+        } catch (sendError) {
           if (sendError.code === "messaging/registration-token-not-registered") {
             await userRef.update({fcm_token: null});
           }
@@ -138,5 +139,42 @@ export const sendBookingReminders = functions.pubsub
 
       await batch.commit();
       functions.logger.info(`Procesados: ${processed} | Fallidos: ${failed}`);
+      return null;
+    });
+
+// Mantiene availability/{bookingId} como vista pública mínima (boatId/fechas/estado,
+// sin usuario ni precio) para que el cliente pueda comprobar huecos libres sin
+// necesitar leer la colección bookings completa (que expondría datos de otros clientes).
+// También inicializa reminder24hSent al crear la reserva: si nunca se inicializa,
+// sendBookingReminders (que filtra "== false") no encuentra el documento y el
+// recordatorio de 24h no se envía jamás.
+exports.syncBookingAvailability = functions.firestore
+    .document("bookings/{bookingId}")
+    .onWrite(async (change, context) => {
+      const availabilityRef = db.collection("availability").doc(context.params.bookingId);
+
+      if (!change.after.exists) {
+        await availabilityRef.delete().catch(() => null);
+        return null;
+      }
+
+      const data = change.after.data();
+
+      if (!change.before.exists && data.reminder24hSent === undefined) {
+        await change.after.ref.update({reminder24hSent: false});
+      }
+
+      const occupiesSlot = data.status === "pending" || data.status === "confirmed";
+      if (!occupiesSlot) {
+        await availabilityRef.delete().catch(() => null);
+        return null;
+      }
+
+      await availabilityRef.set({
+        boatId: data.boatId,
+        pickupDate: data.pickupDate,
+        returnDate: data.returnDate,
+        status: data.status,
+      });
       return null;
     });

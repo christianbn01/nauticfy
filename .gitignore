@@ -33,6 +33,9 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Carpetas de build de las plataformas nativas (no solo la raíz /build/)
+**/build/
+
 # Symbolication related
 app.*.symbols
 
@@ -51,3 +54,8 @@ app.*.map.json
 
 # Credenciales de Firebase Admin
 assets/oceanrent-bb6e8-c5ccd3bb2f2b.json
+
+# Keystore de firma de release (Android)
+android/key.properties
+android/app/*.jks
+android/app/*.keystore

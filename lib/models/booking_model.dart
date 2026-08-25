@@ -52,6 +52,27 @@ class Booking {
     );
   }
 
+  // Construye un Booking a partir de la vista pública `availability` (solo
+  // boatId/fechas/estado, sin datos personales ni precio). userId se rellena
+  // con el propio boatId como placeholder inerte: el código que consume esta
+  // vista (comprobación de disponibilidad para clientes) nunca lee userId.
+  factory Booking.fromAvailability(Map<String, dynamic> data, String id) {
+    final pickupDate = (data['pickupDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final returnDate = (data['returnDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final boatRef = data['boatId'] as DocumentReference;
+
+    return Booking(
+      id: id,
+      boatId: boatRef,
+      userId: boatRef,
+      pickupDate: pickupDate,
+      returnDate: returnDate,
+      totalPrice: 0.0,
+      depositAmount: 0.0,
+      status: data['status'] ?? 'pending',
+    );
+  }
+
   Map<String, dynamic> toFirestore() => {
     'boatId': boatId,
     'userId': userId,

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boat_model.dart';
 import '../models/booking_model.dart';
 import '../models/notification_model.dart';
-import '../services/notification_service.dart';
 
 class BoatProvider extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -99,10 +99,22 @@ class BoatProvider extends ChangeNotifier {
       boats = boatSnapshot.docs.map((doc) => Boat.fromFirestore(doc)).toList();
 
       try {
-        final bookingSnapshot = await _firestore.collection('bookings').get();
-        _bookings = bookingSnapshot.docs.map((doc) {
-          return Booking.fromFirestore(doc.data(), doc.id);
-        }).toList();
+        // Las reglas de Firestore solo permiten listar `bookings` completo a
+        // admins (contiene precio y datos del cliente). Los clientes normales
+        // leen `availability`, una vista sin datos personales mantenida por
+        // la Cloud Function syncBookingAvailability, suficiente para pintar
+        // el calendario de disponibilidad.
+        if (await _isCurrentUserAdmin()) {
+          final bookingSnapshot = await _firestore.collection('bookings').get();
+          _bookings = bookingSnapshot.docs.map((doc) {
+            return Booking.fromFirestore(doc.data(), doc.id);
+          }).toList();
+        } else {
+          final availabilitySnapshot = await _firestore.collection('availability').get();
+          _bookings = availabilitySnapshot.docs.map((doc) {
+            return Booking.fromAvailability(doc.data(), doc.id);
+          }).toList();
+        }
       } catch (e) {
         _bookings = [];
         debugPrint("Reservas no disponibles");
@@ -113,6 +125,13 @@ class BoatProvider extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> _isCurrentUserAdmin() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    final doc = await _firestore.collection('admins').doc(uid).get();
+    return doc.exists;
   }
 
   Future<void> setBookingStatus(String bookingId, String newStatus) async {
@@ -198,6 +217,7 @@ class BoatProvider extends ChangeNotifier {
         'rentalCost': rentalCost,
         'extrasCost': extrasCost,
         'status': 'pending',
+        'reminder24hSent': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -333,20 +353,8 @@ class BoatProvider extends ChangeNotifier {
         relatedDoc: bookingRef,
       );
       await _firestore.collection('notifications').add(notification.toMap());
-
-      final userSnap = await userRef.get();
-      final token = (userSnap.data() as Map<String, dynamic>?)?['fcm_token']?.toString();
-      if (token != null && token.isNotEmpty) {
-        await NotificationService().sendPushV1(
-          token,
-          newStatus == 'confirmed' ? 'Reserva Confirmada' : 'Reserva Denegada',
-          'Tu reserva de $boatName ha sido ${newStatus == 'confirmed' ? 'aprobada' : 'denegada'}.',
-          data: {
-            'type': newStatus == 'confirmed' ? 'booking_confirmed' : 'booking_rejected',
-            'bookingId': bookingId,
-          },
-        );
-      }
+      // El push real lo envía la Cloud Function onBookingStatusChange (server-side,
+      // con Admin SDK) al detectar el cambio de `status` que ya se escribió arriba.
     } catch (e) {
       debugPrint("Error notifying client: $e");
     }
