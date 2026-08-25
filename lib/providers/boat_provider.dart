@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boat_model.dart';
@@ -191,6 +192,9 @@ class BoatProvider extends ChangeNotifier {
     }
   }
 
+  // El precio, la disponibilidad y la licencia se validan y recalculan en la
+  // Cloud Function callable `createBooking` (server-side), no aquí: el
+  // cliente solo envía la intención de reserva, nunca el precio a cobrar.
   Future<void> createBooking({
     required DocumentReference boatId,
     required DocumentReference userId,
@@ -198,33 +202,24 @@ class BoatProvider extends ChangeNotifier {
     required DateTime returnDate,
     required bool catering,
     required bool captain,
-    required double totalPrice,
-    required double depositAmount,
-    required double rentalCost,
-    required double extrasCost,
   }) async {
     try {
-      final newDoc = _firestore.collection('bookings').doc();
-      await newDoc.set({
-        'boatId': boatId,
-        'userId': userId,
-        'pickupDate': Timestamp.fromDate(pickupDate),
-        'returnDate': Timestamp.fromDate(returnDate),
+      final callable = FirebaseFunctions.instance.httpsCallable('createBooking');
+      final result = await callable.call<Map<String, dynamic>>({
+        'boatId': boatId.id,
+        'pickupDate': pickupDate.toUtc().toIso8601String(),
+        'returnDate': returnDate.toUtc().toIso8601String(),
         'catering': catering,
         'captain': captain,
-        'totalPrice': totalPrice,
-        'depositAmount': depositAmount,
-        'rentalCost': rentalCost,
-        'extrasCost': extrasCost,
-        'status': 'pending',
-        'reminder24hSent': false,
-        'createdAt': FieldValue.serverTimestamp(),
       });
+
+      final bookingId = result.data['bookingId'] as String;
+      final newDoc = _firestore.collection('bookings').doc(bookingId);
 
       await _createNewBookingNotification(newDoc, boatId, userId, pickupDate);
       await fetchBoats();
-    } catch (e) {
-      rethrow;
+    } on FirebaseFunctionsException catch (e) {
+      throw Exception(e.message ?? 'No se pudo crear la reserva.');
     }
   }
 

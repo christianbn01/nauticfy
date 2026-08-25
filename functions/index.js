@@ -4,6 +4,51 @@ const admin = require("firebase-admin");
 admin.initializeApp();
 const db = admin.firestore();
 
+// Deben coincidir con las constantes de lib/pages/users/booking_page.dart —
+// si se cambia un precio en un sitio hay que cambiarlo en el otro.
+const PRICE_CAPTAIN_PER_DAY = 80.0;
+const PRICE_CATERING_PER_DAY = 45.0;
+const DEPOSIT_PERCENTAGE = 0.2;
+
+// Réplica de lib/core/config/license_hierarchy.dart
+const LICENSE_LEVELS = {
+  "sin licencia": 0,
+  "licencia de navegacion": 1,
+  "patron moto nautica": 2,
+  "pnb": 3,
+  "per": 4,
+  "patron de yate": 5,
+  "capitan de yate": 6,
+};
+
+function normalizeLicense(text) {
+  return (text || "")
+      .toString()
+      .toLowerCase()
+      .replace(/á/g, "a")
+      .replace(/é/g, "e")
+      .replace(/í/g, "i")
+      .replace(/ó/g, "o")
+      .replace(/ú/g, "u")
+      .replace(/ñ/g, "n")
+      .trim();
+}
+
+function licenseLevel(licenseType) {
+  const level = LICENSE_LEVELS[normalizeLicense(licenseType)];
+  return level === undefined ? 0 : level;
+}
+
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function addDays(d, days) {
+  const copy = new Date(d);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
 // Push al cliente cuando cambia estado de reserva
 exports.onBookingStatusChange = functions.firestore
     .document("bookings/{bookingId}")
@@ -178,3 +223,112 @@ exports.syncBookingAvailability = functions.firestore
       });
       return null;
     });
+
+// Crea una reserva validando en servidor precio, licencia y disponibilidad.
+// Antes el cliente calculaba el precio y lo enviaba tal cual (podía mandar
+// cualquier valor), la licencia solo se comprobaba en la UI, y no había
+// ninguna comprobación atómica de solapamiento de fechas.
+exports.createBooking = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError("unauthenticated", "Debes iniciar sesión.");
+  }
+
+  const {boatId, pickupDate: pickupIso, returnDate: returnIso, catering, captain} = data || {};
+  if (!boatId || !pickupIso || !returnIso) {
+    throw new functions.https.HttpsError("invalid-argument", "Faltan datos de la reserva.");
+  }
+
+  const pickupDate = new Date(pickupIso);
+  const returnDate = new Date(returnIso);
+  if (isNaN(pickupDate.getTime()) || isNaN(returnDate.getTime()) || returnDate <= pickupDate) {
+    throw new functions.https.HttpsError("invalid-argument", "Rango de fechas inválido.");
+  }
+
+  const boatRef = db.collection("boats").doc(boatId);
+  const boatSnap = await boatRef.get();
+  if (!boatSnap.exists) {
+    throw new functions.https.HttpsError("not-found", "El barco no existe.");
+  }
+  const boat = boatSnap.data();
+  if (boat.is_available === false) {
+    throw new functions.https.HttpsError("failed-precondition", "Este barco no está disponible.");
+  }
+
+  const userRef = db.collection("users").doc(context.auth.uid);
+
+  if (!captain) {
+    const requiredLicense = (boat.required_license || "").trim().toLowerCase();
+    const exemptLicenses = ["sin licencia", "n/a", "none", ""];
+    if (!exemptLicenses.includes(requiredLicense)) {
+      const userSnap = await userRef.get();
+      const licenseData = userSnap.exists ? userSnap.data().nautical_license : null;
+      const isAccepted = licenseData && licenseData.status === "accepted";
+      const userLicenseType = licenseData ? (licenseData.license_type || licenseData.type) : null;
+
+      if (!isAccepted || licenseLevel(userLicenseType) < licenseLevel(boat.required_license)) {
+        throw new functions.https.HttpsError(
+            "failed-precondition",
+            "No tienes una licencia válida para este barco. Añade un capitán para poder reservarlo.",
+        );
+      }
+    }
+  }
+
+  const pricePerDay = Number(boat.price_per_day) || 0;
+  const diffMs = returnDate.getTime() - pickupDate.getTime();
+  const hours = Math.floor(diffMs / (1000 * 60 * 60));
+  const daysFraction = hours / 24.0;
+  const extrasMultiplier = Math.max(1, Math.ceil(daysFraction));
+
+  const rentalCost = daysFraction * pricePerDay;
+  let extrasCost = 0;
+  if (captain) extrasCost += extrasMultiplier * PRICE_CAPTAIN_PER_DAY;
+  if (catering) extrasCost += extrasMultiplier * PRICE_CATERING_PER_DAY;
+  const depositAmount = pricePerDay * DEPOSIT_PERCENTAGE;
+  const totalPrice = rentalCost + extrasCost + depositAmount;
+
+  const newPickupDay = startOfDay(pickupDate);
+  const newReturnDay = startOfDay(returnDate);
+
+  const newBookingRef = await db.runTransaction(async (transaction) => {
+    const overlapping = await transaction.get(
+        db.collection("bookings")
+            .where("boatId", "==", boatRef)
+            .where("status", "in", ["pending", "confirmed"]),
+    );
+
+    for (const existingDoc of overlapping.docs) {
+      const b = existingDoc.data();
+      const existingStart = startOfDay(b.pickupDate.toDate());
+      const existingEndRaw = startOfDay(b.returnDate.toDate());
+      const existingEnd = b.status === "confirmed" ? addDays(existingEndRaw, 1) : existingEndRaw;
+
+      if (newPickupDay <= existingEnd && newReturnDay >= existingStart) {
+        throw new functions.https.HttpsError(
+            "failed-precondition",
+            "Ese barco ya está reservado en parte de esas fechas.",
+        );
+      }
+    }
+
+    const ref = db.collection("bookings").doc();
+    transaction.set(ref, {
+      boatId: boatRef,
+      userId: userRef,
+      pickupDate: admin.firestore.Timestamp.fromDate(pickupDate),
+      returnDate: admin.firestore.Timestamp.fromDate(returnDate),
+      catering: !!catering,
+      captain: !!captain,
+      totalPrice,
+      depositAmount,
+      rentalCost,
+      extrasCost,
+      status: "pending",
+      reminder24hSent: false,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return ref;
+  });
+
+  return {bookingId: newBookingRef.id};
+});

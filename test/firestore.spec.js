@@ -91,7 +91,19 @@ describe("Suite de Tests de Seguridad (Firestore Rules):", function () {
         await assertSucceeds(getDocs(collection(dbAdmin, 'bookings')));
     });
 
-    it("7. Un cliente autenticado SÍ puede leer la vista pública de disponibilidad", async () => {
+    it("7. Un cliente NO puede crear una reserva escribiendo directamente en Firestore", async () => {
+        // La creación solo puede hacerla la Cloud Function createBooking (Admin SDK),
+        // que valida precio/disponibilidad/licencia en servidor.
+        const dbJuan = testEnv.authenticatedContext('uid_juan').firestore();
+        await assertFails(setDoc(doc(dbJuan, 'bookings/intento_directo'), {
+            userId: doc(dbJuan, 'users/uid_juan'),
+            boatId: doc(dbJuan, 'boats/barco_1'),
+            status: 'pending',
+            totalPrice: 0.01,
+        }));
+    });
+
+    it("8. Un cliente autenticado SÍ puede leer la vista pública de disponibilidad", async () => {
         await testEnv.withSecurityRulesDisabled(async (context) => {
             await setDoc(doc(context.firestore(), 'availability/reserva_de_juan'), {
                 boatId: doc(context.firestore(), 'boats/barco_1'),

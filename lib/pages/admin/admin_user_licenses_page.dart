@@ -292,7 +292,9 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
         children: [Icon(Icons.picture_as_pdf, color: Colors.red), Text("PDF", style: TextStyle(fontSize: 10))],
       );
     }
-    return Image.asset(path, fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.broken_image));
+    final image = _getUserImage(path);
+    if (image == null) return const Icon(Icons.broken_image);
+    return Image(image: image, fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.broken_image));
   }
 
   Widget _buildStatusBadge(String status) {
@@ -307,9 +309,12 @@ class _AdminUserLicensesPageState extends State<AdminUserLicensesPage> with Sing
   void _showFullScreenImage(BuildContext context, String path) {
     Navigator.push(context, MaterialPageRoute(builder: (context) {
       final isPdf = path.toLowerCase().endsWith('.pdf');
+      final isLocalAsset = path.startsWith('assets/');
       return Scaffold(
         appBar: AppBar(title: Text(isPdf ? "Documento PDF" : "Vista Previa")),
-        body: isPdf ? SfPdfViewer.asset(path) : Center(child: InteractiveViewer(child: Image.asset(path))),
+        body: isPdf
+            ? (isLocalAsset ? SfPdfViewer.asset(path) : SfPdfViewer.network(path))
+            : Center(child: InteractiveViewer(child: Image(image: _getUserImage(path)!))),
       );
     }));
   }

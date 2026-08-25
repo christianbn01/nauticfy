@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
@@ -28,10 +30,7 @@ class _ProfilePageState extends State<ProfilePage> {
     'assets/images/profile/mujer.jpg',
   ];
 
-  final List<String> _availableLicenses = [
-    'assets/licenses/PER.pdf',
-    'assets/licenses/titulin.pdf',
-  ];
+  bool _uploadingLicense = false;
 
   @override
   void initState() {
@@ -80,6 +79,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // --- GESTIÓN DE LICENCIA ---
 
+  String _licenseFileName(String? urlOrPath) {
+    if (urlOrPath == null || urlOrPath.isEmpty) return "No hay archivo";
+    final withoutQuery = urlOrPath.split('?').first;
+    final decoded = Uri.decodeComponent(withoutQuery);
+    return decoded.split('/').last;
+  }
+
   void _showLicenseManager() {
     final authProvider = context.read<AuthProvider>();
     final license = authProvider.user?.nauticalLicense;
@@ -127,7 +133,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               const Icon(Icons.description, color: Color(0xFF0D233D)),
               const SizedBox(width: 15),
-              Expanded(child: Text(_selectedAssetLicense?.split('/').last ?? "No hay archivo", style: const TextStyle(fontWeight: FontWeight.w500))),
+              Expanded(child: Text(_licenseFileName(_selectedAssetLicense), style: const TextStyle(fontWeight: FontWeight.w500))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: color.withValues(alpha:0.2), borderRadius: BorderRadius.circular(8)),
@@ -148,7 +154,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
-        onPressed: () { Navigator.pop(context); _showLicenseAssetSelector(); },
+        onPressed: () { Navigator.pop(context); _pickAndUploadLicense(); },
         icon: const Icon(Icons.upload_file),
         label: const Text("Cambiar Licencia"),
         style: ElevatedButton.styleFrom(
@@ -161,22 +167,50 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _showLicenseAssetSelector() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: _availableLicenses.map((path) => ListTile(
-            leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-            title: Text(path.split('/').last),
-            onTap: () { setState(() => _selectedAssetLicense = path); Navigator.pop(context); },
-          )).toList(),
-        ),
-      ),
+  // Sube el PDF de la licencia náutica del usuario a Firebase Storage
+  // (antes solo se podía "elegir" entre dos PDFs de ejemplo bundleados en la
+  // app, sin subir ningún documento real).
+  Future<void> _pickAndUploadLicense() async {
+    final authProvider = context.read<AuthProvider>();
+    final uid = authProvider.user?.uid;
+    if (uid == null) return;
+
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+      withData: true,
     );
+    if (result == null || result.files.isEmpty) return;
+
+    final file = result.files.single;
+    const maxSizeBytes = 10 * 1024 * 1024; // 10 MB
+    if (file.size > maxSizeBytes) {
+      if (!mounted) return;
+      _showTopSnackBar(context, 'El archivo supera el tamaño máximo (10 MB).', Colors.red);
+      return;
+    }
+
+    final bytes = file.bytes;
+    if (bytes == null) {
+      if (!mounted) return;
+      _showTopSnackBar(context, 'No se pudo leer el archivo seleccionado.', Colors.red);
+      return;
+    }
+
+    setState(() => _uploadingLicense = true);
+    try {
+      final ref = FirebaseStorage.instance
+          .ref('licenses/$uid/${DateTime.now().millisecondsSinceEpoch}_${file.name}');
+      await ref.putData(bytes, SettableMetadata(contentType: 'application/pdf'));
+      final url = await ref.getDownloadURL();
+      if (!mounted) return;
+      setState(() => _selectedAssetLicense = url);
+    } catch (e) {
+      if (!mounted) return;
+      _showTopSnackBar(context, 'Error al subir el documento: $e', Colors.red);
+    } finally {
+      if (mounted) setState(() => _uploadingLicense = false);
+    }
   }
 
   @override
@@ -263,10 +297,12 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListTile(
       tileColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha:0.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      leading: const Icon(Icons.picture_as_pdf),
-      title: Text(_selectedAssetLicense?.split('/').last ?? "Seleccionar licencia"),
+      leading: _uploadingLicense
+          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.picture_as_pdf),
+      title: Text(_selectedAssetLicense == null ? "Seleccionar licencia" : _licenseFileName(_selectedAssetLicense)),
       trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-      onTap: _showLicenseManager,
+      onTap: _uploadingLicense ? null : _showLicenseManager,
     );
   }
 

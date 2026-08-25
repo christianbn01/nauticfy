@@ -53,7 +53,10 @@ service cloud.firestore {
     }
 
     match /bookings/{bookingId} {
-      allow create: if isSignedIn() && isOwnerRef(request.resource.data.userId);
+      // La creación pasa siempre por la Cloud Function createBooking (Admin SDK,
+      // que ignora estas reglas), así el precio/disponibilidad/licencia se
+      // validan en servidor en vez de confiar en lo que envíe el cliente.
+      allow create: if false;
       allow get: if isSignedIn() && (isOwnerRef(resource.data.userId) || isAdmin());
       // list sin admin exponía TODAS las reservas de TODOS los usuarios a cualquier
       // cliente autenticado (allow get filtraba por documento, pero no por consulta).
